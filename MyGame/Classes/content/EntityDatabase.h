@@ -263,4 +263,126 @@ inline battle::EntityDefinition getSmallSlimeDefinition()
     return enemy;
 }
 
+// 异鸟（精英怪，id 暂定 strange_bird）：
+// 90 点生命，三回合循环：
+//   第 1 回合：攻击 14。
+//   第 2 回合：攻击 3 点 3 次，然后获得 2 点力量。
+//   第 3 回合：攻击 8，然后给予玩家 2 层易伤。
+// 全部可由现有 EnemyAction 表达，不需要 A 改引擎。
+inline battle::EntityDefinition getStrangeBirdDefinition()
+{
+    using namespace battle;
+
+    EntityDefinition enemy;
+    enemy.id = "strange_bird";
+    enemy.name = "异鸟";
+    enemy.maxHealth = 90;
+
+    EnemyAction peck;
+    peck.kind = EnemyActionKind::Attack;
+    peck.amount = 14;
+    peck.hits = 1;
+
+    EnemyAction talons;
+    talons.kind = EnemyActionKind::Attack;
+    talons.amount = 3;
+    talons.hits = 3;
+
+    EnemyAction strengthen;
+    strengthen.kind = EnemyActionKind::ApplyStatus;
+    strengthen.status = StatusKind::Strength;
+    strengthen.amount = 2;
+    strengthen.targetPlayer = false;
+
+    EnemyAction strikeAndCurse;
+    strikeAndCurse.kind = EnemyActionKind::Attack;
+    strikeAndCurse.amount = 8;
+    strikeAndCurse.hits = 1;
+
+    EnemyAction expose;
+    expose.kind = EnemyActionKind::ApplyStatus;
+    expose.status = StatusKind::Vulnerable;
+    expose.amount = 2;
+    expose.targetPlayer = true;
+
+    EnemyIntentSpec first;
+    first.name = "俯冲";
+    first.description = "攻击 14 点。";
+    first.actions = {peck};
+
+    EnemyIntentSpec second;
+    second.name = "碎羽爪击";
+    second.description = "攻击 3 点 3 次，然后获得 2 点力量。";
+    second.actions = {talons, strengthen};
+
+    EnemyIntentSpec third;
+    third.name = "诅咒啄击";
+    third.description = "攻击 8 点，并给予 2 层易伤。";
+    third.actions = {strikeAndCurse, expose};
+
+    enemy.pattern = {first, second, third};
+
+    return enemy;
+}
+
+// 下水道蚌（id 暂定 sewer_clam）：
+// 45 点生命，初始拥有 9 层覆甲，三回合循环：
+//   第 1 回合：攻击 5。
+//   第 2 回合：攻击 7。
+//   第 3 回合：攻击 3 点 2 次，然后获得 2 点力量。
+// 覆甲机制（每个回合开始时获得等同层数的护甲，每个回合结束后层数 -1）
+// 尚未接入引擎：需要 A 增加覆甲状态与 EntityDefinition 的初始状态字段，
+// 等 A 实现后再在这里加上初始 9 层覆甲。
+inline battle::EntityDefinition getSewerClamDefinition()
+{
+    using namespace battle;
+
+    EntityDefinition enemy;
+    enemy.id = "sewer_clam";
+    enemy.name = "下水道蚌";
+    enemy.maxHealth = 45;
+
+    EnemyAction bite;
+    bite.kind = EnemyActionKind::Attack;
+    bite.amount = 5;
+    bite.hits = 1;
+
+    EnemyAction clamp;
+    clamp.kind = EnemyActionKind::Attack;
+    clamp.amount = 7;
+    clamp.hits = 1;
+
+    EnemyAction multiBite;
+    multiBite.kind = EnemyActionKind::Attack;
+    multiBite.amount = 3;
+    multiBite.hits = 2;
+
+    EnemyAction strengthen;
+    strengthen.kind = EnemyActionKind::ApplyStatus;
+    strengthen.status = StatusKind::Strength;
+    strengthen.amount = 2;
+    strengthen.targetPlayer = false;
+
+    EnemyIntentSpec first;
+    first.name = "蚌击";
+    first.description = "攻击 5 点。";
+    first.actions = {bite};
+
+    EnemyIntentSpec second;
+    second.name = "夹击";
+    second.description = "攻击 7 点。";
+    second.actions = {clamp};
+
+    EnemyIntentSpec third;
+    third.name = "多重咬合";
+    third.description = "攻击 3 点 2 次，然后获得 2 点力量。";
+    third.actions = {multiBite, strengthen};
+
+    enemy.pattern = {first, second, third};
+
+    // TODO(等 A 实现覆甲)：初始 9 层覆甲。
+
+    return enemy;
+}
+
 } // namespace content
