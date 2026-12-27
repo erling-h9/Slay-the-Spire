@@ -3,7 +3,6 @@
 #include <algorithm>
 
 #include "ui/Art.h"
-#include "ui/CardText.h"
 #include "ui/Theme.h"
 
 USING_NS_CC;
@@ -45,8 +44,16 @@ bool CardView::init(const battle::Card& card, int handIndex,
     addChild(_bg, 0);
 
     // 预渲染的完整卡面（暗金框 + 卡图 + 名称 + 描述）
-    std::string facePath = "art/cards/full/" + card.id + ".png";
-    Sprite* face = Art::sprite(facePath);
+    std::string facePath;
+    Sprite* face = nullptr;
+    if (_upgraded) {
+        facePath = "art/cards/full/" + card.id + "_up.png";
+        face = Art::sprite(facePath);
+    }
+    if (face == nullptr) {
+        facePath = "art/cards/full/" + card.id + ".png";
+        face = Art::sprite(facePath);
+    }
     if (face == nullptr) {
         // 没有新卡面时退回旧卡图，避免整张牌消失
         face = Art::sprite("art/cards/" + card.id + ".jpg");
@@ -160,28 +167,7 @@ bool CardView::hitTest(const Vec2& worldPos) const {
 void CardView::buildUpgradedOverlay() {
     if (!_upgraded) return;
 
-    // 原卡面里的描述是烘焙在图片里的，升级后需要盖住旧文字并画上新数值。
-    _upgradePanel = DrawNode::create();
-    Theme::drawRoundedRect(_upgradePanel, Rect(-65.0f, -115.0f, 130.0f, 50.0f),
-                           5.0f, Color4F(0.035f, 0.035f, 0.045f, 0.97f));
-    _upgradePanel->drawRect(Vec2(-61.0f, -111.0f), Vec2(61.0f, -69.0f),
-                            Color4F(0.64f, 0.49f, 0.26f, 0.85f));
-    addChild(_upgradePanel, 3);
-
-    std::string description = CardText::describe(_card);
-    if (description.empty()) description = "已升级";
-
-    float fontSize = 11.0f;
-    if (description.size() > 42) fontSize = 9.0f;
-    else if (description.size() > 30) fontSize = 10.0f;
-
-    _upgradeDesc = Theme::label(description, fontSize, Theme::TEXT_MAIN);
-    _upgradeDesc->setWidth(116.0f);
-    _upgradeDesc->setAlignment(TextHAlignment::CENTER);
-    _upgradeDesc->setLineHeight(fontSize + 2.0f);
-    _upgradeDesc->setPosition(Vec2(0.0f, -89.0f));
-    addChild(_upgradeDesc, 4);
-
+    // 升级后的描述已经烘焙在 art/cards/full/<id>_up.png 中，这里只保留角标。
     _upgradeBadge = Theme::labelOutline("已升级", 12.0f,
                                         Color4F(0.64f, 0.98f, 0.72f, 1.0f),
                                         Color4F(0.0f, 0.0f, 0.0f, 0.95f), 2);

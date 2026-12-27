@@ -841,10 +841,15 @@ void BattleScene::showReward() {
     std::mt19937 rng(static_cast<unsigned>(std::time(nullptr)));
     std::shuffle(pool.begin(), pool.end(), rng);
 
+    // 奖励界面打开时隐藏敌人立绘，避免大图压在奖励卡牌上方。
+    for (EntityView* view : _enemyViews) {
+        if (view != nullptr) view->setVisible(false);
+    }
+
     DrawNode* overlay = DrawNode::create();
     overlay->drawSolidRect(Vec2(0.0f, 0.0f), Vec2(_visible.width, _visible.height),
                            Color4F(0.0f, 0.0f, 0.0f, 0.76f));
-    addChild(overlay, 100);
+    addChild(overlay, 500);
 
     auto blocker = EventListenerTouchOneByOne::create();
     blocker->setSwallowTouches(true);
@@ -854,11 +859,11 @@ void BattleScene::showReward() {
     Label* title = Theme::labelOutline("战斗胜利 · 选择一张奖励牌", 36.0f, Theme::GOLD,
                                        Color4F(0.0f, 0.0f, 0.0f, 0.9f), 2);
     title->setPosition(P(640.0f, 640.0f));
-    addChild(title, 103);
+    addChild(title, 503);
 
     Label* subtitle = Theme::label("点击卡牌加入牌组，或跳过；下一场战斗会使用新牌组。", 15.0f, Theme::TEXT_DIM);
     subtitle->setPosition(P(640.0f, 595.0f));
-    addChild(subtitle, 103);
+    addChild(subtitle, 503);
 
     const int count = (std::min)(3, static_cast<int>(pool.size()));
     for (int i = 0; i < count; ++i) {
@@ -875,13 +880,13 @@ void BattleScene::showReward() {
                                           });
         view->setScale(1.15f);
         view->setBasePosition(P(360.0f + i * 280.0f, 380.0f));
-        addChild(view, 104);
+        addChild(view, 504);
     }
 
     UiButton* skip = UiButton::create("跳过奖励", Size(180.0f, 48.0f), UiButton::Style::Ghost,
                                       []() { SceneRouter::get().gotoMap(); });
     skip->setPosition(P(640.0f, 110.0f));
-    addChild(skip, 105);
+    addChild(skip, 505);
 }
 
 void BattleScene::showResult(bool won) {

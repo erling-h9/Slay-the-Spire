@@ -46,8 +46,6 @@ private:
     cocos2d::Sprite* _face = nullptr;
     cocos2d::DrawNode* _costOverlay = nullptr;
     cocos2d::Label* _costLabel = nullptr;
-    cocos2d::DrawNode* _upgradePanel = nullptr;
-    cocos2d::Label* _upgradeDesc = nullptr;
     cocos2d::Label* _upgradeBadge = nullptr;
     int _actualCost = -1;
     std::function<void(int)> _onClick;
