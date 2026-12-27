@@ -67,7 +67,7 @@ battle::Card makeMilkEggCard()
     card.cost = 0;
     card.type = battle::CardType::Skill;
     card.retain = true;
-
+    card.exhaust = true;
     card.effects.push_back(
         makeEffect(battle::EffectKind::GainEnergy, 1));
 
@@ -586,6 +586,673 @@ battle::Card makeTantrum()
 
     return card;
 }
+battle::Card makeKai()
+{
+    battle::Card card;
+    card.id = "kai";
+    card.name = "解";
+    card.cost = 1;
+    card.type = battle::CardType::Attack;
+    card.target = battle::CardTarget::SingleEnemy;
+    card.rarity = battle::CardRarity::Starter;
+    card.tags = {"slash"};
+
+    auto hit = makeEffect(battle::EffectKind::Damage, 2);
+    hit.repeat = battle::RepeatMode::Times;
+    hit.times = 4;
+    hit.target = battle::CardTarget::SingleEnemy;
+    card.effects = {hit};
+
+    hit.amount = 3;
+    card.upgradedEffects = {hit};
+
+    return card;
+}
+battle::Card makeHachi()
+{
+    battle::Card card;
+    card.id = "hachi";
+    card.name = "捌";
+    card.cost = 2;
+    card.type = battle::CardType::Attack;
+    card.target = battle::CardTarget::SingleEnemy;
+    card.rarity = battle::CardRarity::Starter;
+    card.tags = {"slash"};
+
+    auto firstHit = makeEffect(battle::EffectKind::Damage, 10);
+    firstHit.target = battle::CardTarget::SingleEnemy;
+
+    auto bonusHit = makeEffect(battle::EffectKind::Damage, 4);
+    bonusHit.target = battle::CardTarget::SingleEnemy;
+    bonusHit.condition =
+        battle::EffectCondition::TargetHealthAtLeastPercent;
+    bonusHit.healthPercent = 50;
+
+    card.effects = {firstHit, bonusHit};
+
+    firstHit.amount = 12;
+    bonusHit.amount = 6;
+    card.upgradedEffects = {firstHit, bonusHit};
+
+    return card;
+}
+
+battle::Card makeHachiSpiderweb()
+{
+    battle::Card card;
+    card.id = "hachi_spiderweb";
+    card.name = "捌·蜘蛛之网";
+    card.cost = 2;
+    card.type = battle::CardType::Attack;
+    card.target = battle::CardTarget::AllEnemies;
+    card.rarity = battle::CardRarity::Common;
+    card.tags = {"slash"};
+
+    auto hits = makeEffect(battle::EffectKind::DamageAll, 4);
+    hits.repeat = battle::RepeatMode::Times;
+    hits.times = 2;
+
+    auto weak = makeEffect(battle::EffectKind::ApplyStatus);
+    weak.status = battle::StatusKind::Weak;
+    weak.statusStacks = 1;
+    weak.target = battle::CardTarget::AllEnemies;
+
+    card.effects = {hits, weak};
+
+    auto upgradedWeak = weak;
+    upgradedWeak.statusStacks = 2;
+    card.upgradedEffects = {hits, upgradedWeak};
+
+    return card;
+}
+
+battle::Card makeKaiSlash()
+{
+    battle::Card card;
+    card.id = "kai_slash";
+    card.name = "解·斩";
+    card.cost = 0;
+    card.type = battle::CardType::Attack;
+    card.target = battle::CardTarget::SingleEnemy;
+    card.rarity = battle::CardRarity::Common;
+    card.tags = {"slash"};
+
+    card.effects = {
+        makeEffect(battle::EffectKind::Damage, 4),
+        makeEffect(battle::EffectKind::Draw, 1)
+    };
+    card.upgradedEffects = {
+        makeEffect(battle::EffectKind::Damage, 7),
+        makeEffect(battle::EffectKind::Draw, 1)
+    };
+
+    return card;
+}
+
+battle::Card makeChantScaleReversal()
+{
+    battle::Card card;
+    card.id = "chant_scale_reversal";
+    card.name = "咒词咏唱·「龙鳞」「反发」";
+    card.cost = 2;
+    card.type = battle::CardType::Skill;
+    card.target = battle::CardTarget::Self;
+    card.rarity = battle::CardRarity::Common;
+
+    card.effects = {
+        makeEffect(battle::EffectKind::Block, 8),
+        makeEffect(battle::EffectKind::DelayEnergy, 1),
+        makeEffect(battle::EffectKind::DelayDraw, 2)
+    };
+    card.upgradedEffects = {
+        makeEffect(battle::EffectKind::Block, 11),
+        makeEffect(battle::EffectKind::DelayEnergy, 1),
+        makeEffect(battle::EffectKind::DelayDraw, 2)
+    };
+
+    return card;
+}
+
+battle::Card makeIgnite()
+{
+    battle::Card card;
+    card.id = "ignite";
+    card.name = "点火";
+    card.cost = 0;
+    card.type = battle::CardType::Attack;
+    card.target = battle::CardTarget::SingleEnemy;
+    card.rarity = battle::CardRarity::Common;
+    card.tags = {"fire"};
+
+    card.effects = {
+        makeEffect(battle::EffectKind::Damage, 2),
+        makeEffect(battle::EffectKind::ApplyBurn, 2)
+    };
+    card.upgradedEffects = {
+        makeEffect(battle::EffectKind::Damage, 2),
+        makeEffect(battle::EffectKind::ApplyBurn, 3)
+    };
+
+    return card;
+}
+
+battle::Card makeCombust()
+{
+    battle::Card card;
+    card.id = "combust";
+    card.name = "燃烧";
+    card.cost = 2;
+    card.type = battle::CardType::Attack;
+    card.target = battle::CardTarget::SingleEnemy;
+    card.rarity = battle::CardRarity::Common;
+    card.retain = true;
+    card.tags = {"fire"};
+
+    card.effects = {
+        makeEffect(battle::EffectKind::ApplyBurn, 7)
+    };
+    card.upgradedEffects = {
+        makeEffect(battle::EffectKind::ApplyBurn, 10)
+    };
+
+    return card;
+}
+
+battle::Card makeReverseTechnique()
+{
+    battle::Card card;
+    card.id = "reverse_technique";
+    card.name = "反转术式";
+    card.cost = 1;
+    card.type = battle::CardType::Skill;
+    card.target = battle::CardTarget::Self;
+    card.rarity = battle::CardRarity::Uncommon;
+    card.exhaust = true;
+
+    card.effects = {
+        makeEffect(battle::EffectKind::Heal, 7),
+        makeEffect(battle::EffectKind::GainEnergy, 1),
+        makeEffect(battle::EffectKind::Draw, 1)
+    };
+    card.upgradedEffects = {
+        makeEffect(battle::EffectKind::Heal, 7),
+        makeEffect(battle::EffectKind::GainEnergy, 1),
+        makeEffect(battle::EffectKind::Draw, 2)
+    };
+
+    return card;
+}
+
+battle::Card makeDustExplosion()
+{
+    battle::Card card;
+    card.id = "dust_explosion";
+    card.name = "粉尘爆炸";
+    card.cost = 2;
+    card.type = battle::CardType::Attack;
+    card.target = battle::CardTarget::AllEnemies;
+    card.rarity = battle::CardRarity::Uncommon;
+
+    card.effects = {
+        makeEffect(battle::EffectKind::DetonateDust)
+    };
+
+    return card;
+}
+
+battle::Card makeFurnaceOpen()
+{
+    battle::Card card;
+    card.id = "furnace_open";
+    card.name = "灶·开";
+    card.cost = 3;
+    card.type = battle::CardType::Attack;
+    card.target = battle::CardTarget::SingleEnemy;
+    card.rarity = battle::CardRarity::Rare;
+
+    card.effects = {
+        makeEffect(battle::EffectKind::DetonateBurnAndDust)
+    };
+    card.upgradedCost = 2;
+
+    return card;
+}
+
+battle::Card makeMahoraga()
+{
+    battle::Card card;
+    card.id = "mahoraga";
+    card.name = "八握剑异戒神将·魔虚罗";
+    card.cost = 3;
+    card.type = battle::CardType::Power;
+    card.target = battle::CardTarget::Self;
+    card.rarity = battle::CardRarity::Rare;
+
+    auto intangible = makeEffect(battle::EffectKind::ApplyStatus);
+    intangible.status = battle::StatusKind::Intangible;
+    intangible.statusStacks = 2;
+    intangible.target = battle::CardTarget::Self;
+
+    card.effects = {intangible};
+    card.upgradedInnate = true;
+
+    return card;
+}
+
+battle::Card makeTenAgito()
+{
+    battle::Card card;
+    card.id = "ten_agito";
+    card.name = "十影·嵌合兽·颚吐";
+    card.cost = 3;
+    card.type = battle::CardType::Skill;
+    card.target = battle::CardTarget::SingleEnemy;
+    card.rarity = battle::CardRarity::Rare;
+    card.exhaust = true;
+    card.tags = {"ten_shadows"};
+
+    auto block = makeEffect(battle::EffectKind::Block, 30);
+    block.target = battle::CardTarget::Self;
+
+    auto damage = makeEffect(battle::EffectKind::Damage, 15);
+    damage.target = battle::CardTarget::SingleEnemy;
+
+    auto weak = makeEffect(battle::EffectKind::ApplyStatus);
+    weak.status = battle::StatusKind::Weak;
+    weak.statusStacks = 3;
+    weak.target = battle::CardTarget::SingleEnemy;
+
+    auto vulnerable = makeEffect(battle::EffectKind::ApplyStatus);
+    vulnerable.status = battle::StatusKind::Vulnerable;
+    vulnerable.statusStacks = 3;
+    vulnerable.target = battle::CardTarget::SingleEnemy;
+
+    card.effects = {block, damage, weak, vulnerable};
+    card.upgradedCost = 2;
+    card.upgradedEffects = card.effects;
+
+    return card;
+}
+
+battle::Card makeVowStart()
+{
+    battle::Card card;
+    card.id = "vow_start";
+    card.name = "束缚·启动";
+    card.cost = 1;
+    card.type = battle::CardType::Skill;
+    card.target = battle::CardTarget::Self;
+    card.rarity = battle::CardRarity::Rare;
+    card.exhaust = true;
+
+    card.effects = {
+        makeEffect(battle::EffectKind::GainEnergy, 3),
+        makeEffect(battle::EffectKind::Draw, 3),
+        makeEffect(battle::EffectKind::LoseHealth, 6)
+    };
+    card.upgradedEffects = {
+        makeEffect(battle::EffectKind::GainEnergy, 3),
+        makeEffect(battle::EffectKind::Draw, 4),
+        makeEffect(battle::EffectKind::LoseHealth, 6)
+    };
+
+    return card;
+}
+battle::Card makeKaiCombo()
+{
+    battle::Card card;
+    card.id = "kai_combo";
+    card.name = "解·连斩";
+    card.cost = 1;
+    card.type = battle::CardType::Attack;
+    card.target = battle::CardTarget::SingleEnemy;
+    card.rarity = battle::CardRarity::Common;
+    card.tags = {"slash"};
+
+    auto hit = makeEffect(battle::EffectKind::Damage, 2);
+    hit.repeat = battle::RepeatMode::Times;
+    hit.times = 3;
+    hit.target = battle::CardTarget::SingleEnemy;
+    card.effects = {hit};
+
+    hit.amount = 3;
+    card.upgradedEffects = {hit};
+
+    return card;
+}
+
+battle::Card makeChantMeteor()
+{
+    battle::Card card;
+    card.id = "chant_meteor";
+    card.name = "咒词咏唱·「成双之流星」";
+    card.cost = 1;
+    card.type = battle::CardType::Skill;
+    card.target = battle::CardTarget::Self;
+    card.rarity = battle::CardRarity::Common;
+
+    card.effects = {
+        makeEffect(battle::EffectKind::BoostNextSlash)
+    };
+    card.upgradedRetain = true;
+
+    return card;
+}
+
+battle::Card makeTenDogs()
+{
+    battle::Card card;
+    card.id = "ten_dogs";
+    card.name = "十影·玉犬";
+    card.cost = 1;
+    card.type = battle::CardType::Power;
+    card.target = battle::CardTarget::Self;
+    card.rarity = battle::CardRarity::Common;
+    card.tags = {"ten_shadows"};
+
+    card.effects = {
+        makeEffect(battle::EffectKind::AddPower, 3)
+    };
+    card.upgradedEffects = {
+        makeEffect(battle::EffectKind::AddPower, 4)
+    };
+
+    return card;
+}
+
+battle::Card makeTenElephant()
+{
+    battle::Card card;
+    card.id = "ten_elephant";
+    card.name = "十影·满象";
+    card.cost = 2;
+    card.type = battle::CardType::Power;
+    card.target = battle::CardTarget::Self;
+    card.rarity = battle::CardRarity::Common;
+    card.tags = {"ten_shadows"};
+
+    card.effects = {
+        makeEffect(battle::EffectKind::AddPower, 5)
+    };
+    card.upgradedEffects = {
+        makeEffect(battle::EffectKind::AddPower, 7)
+    };
+
+    return card;
+}
+
+battle::Card makeVowFurnace()
+{
+    battle::Card card;
+    card.id = "vow_furnace";
+    card.name = "束缚·灶";
+    card.cost = 2;
+    card.type = battle::CardType::Power;
+    card.target = battle::CardTarget::Self;
+    card.rarity = battle::CardRarity::Uncommon;
+
+    card.effects = {
+        makeEffect(battle::EffectKind::AddPower, 1)
+    };
+    card.upgradedInnate = true;
+
+    return card;
+}
+
+battle::Card makeKindle()
+{
+    battle::Card card;
+    card.id = "kindle";
+    card.name = "燃火";
+    card.cost = 1;
+    card.type = battle::CardType::Power;
+    card.target = battle::CardTarget::Self;
+    card.rarity = battle::CardRarity::Uncommon;
+
+    card.effects = {
+        makeEffect(battle::EffectKind::AddPower, 1)
+    };
+    card.upgradedEffects = {
+        makeEffect(battle::EffectKind::AddPower, 2)
+    };
+
+    return card;
+}
+
+battle::Card makeTenNue()
+{
+    battle::Card card;
+    card.id = "ten_nue";
+    card.name = "十影·鵺";
+    card.cost = 1;
+    card.type = battle::CardType::Power;
+    card.target = battle::CardTarget::Self;
+    card.rarity = battle::CardRarity::Uncommon;
+    card.tags = {"ten_shadows"};
+
+    auto power = makeEffect(battle::EffectKind::AddPower, 5);
+    card.effects = {power};
+
+    auto vulnerable = makeEffect(battle::EffectKind::ApplyStatus);
+    vulnerable.status = battle::StatusKind::Vulnerable;
+    vulnerable.statusStacks = 1;
+    vulnerable.target = battle::CardTarget::AllEnemies;
+
+    card.upgradedEffects = {power, vulnerable};
+
+    return card;
+}
+
+battle::Card makeShootFire()
+{
+    battle::Card card;
+    card.id = "shoot_fire";
+    card.name = "射火";
+    card.cost = 0;
+    card.isXCost = true;
+    card.type = battle::CardType::Skill;
+    card.target = battle::CardTarget::SingleEnemy;
+    card.rarity = battle::CardRarity::Uncommon;
+    card.exhaust = true;
+
+    auto burn = makeEffect(battle::EffectKind::ApplyBurn, 0);
+    burn.xMultiplier = 4;
+    burn.xOffset = 0;
+
+    auto strength = makeEffect(battle::EffectKind::ApplyStatus);
+    strength.status = battle::StatusKind::Strength;
+    strength.statusStacks = 0;
+    strength.target = battle::CardTarget::Self;
+    strength.xMultiplier = 1;
+    strength.xOffset = -1;
+
+    auto dexterity = makeEffect(battle::EffectKind::ApplyStatus);
+    dexterity.status = battle::StatusKind::Dexterity;
+    dexterity.statusStacks = 0;
+    dexterity.target = battle::CardTarget::Self;
+    dexterity.xMultiplier = 1;
+    dexterity.xOffset = -1;
+
+    card.effects = {burn, strength, dexterity};
+    card.upgradedRetain = true;
+
+    return card;
+}
+
+battle::Card makeVowSlash()
+{
+    battle::Card card;
+    card.id = "vow_slash";
+    card.name = "束缚·斩击";
+    card.cost = 1;
+    card.type = battle::CardType::Power;
+    card.target = battle::CardTarget::Self;
+    card.rarity = battle::CardRarity::Uncommon;
+
+    card.effects = {
+        makeEffect(battle::EffectKind::AddPower, 1)
+    };
+    card.upgradedInnate = true;
+
+    return card;
+}
+
+battle::Card makeDomainChimera()
+{
+    battle::Card card;
+    card.id = "domain_chimera";
+    card.name = "领域展开·嵌合暗翳庭";
+    card.cost = 1;
+    card.type = battle::CardType::Power;
+    card.target = battle::CardTarget::Self;
+    card.rarity = battle::CardRarity::Uncommon;
+
+    card.effects = {
+        makeEffect(battle::EffectKind::AddPower, 0)
+    };
+
+    return card;
+}
+
+battle::Card makeDomainShrine()
+{
+    battle::Card card;
+    card.id = "domain_shrine";
+    card.name = "领域展开·伏魔御厨子";
+    card.cost = 4;
+    card.type = battle::CardType::Power;
+    card.target = battle::CardTarget::Self;
+    card.rarity = battle::CardRarity::Rare;
+    card.retain = true;
+
+    card.effects = {
+        makeEffect(battle::EffectKind::AddPower, 0)
+    };
+    card.upgradedInnate = true;
+
+    return card;
+}
+
+battle::Card makeWorldSlash()
+{
+    battle::Card card;
+    card.id = "world_slash";
+    card.name = "空间斩";
+    card.cost = 3;
+    card.type = battle::CardType::Attack;
+    card.target = battle::CardTarget::SingleEnemy;
+    card.rarity = battle::CardRarity::Rare;
+    card.tags = {"slash"};
+
+    auto hit = makeEffect(battle::EffectKind::Damage, 30);
+    hit.target = battle::CardTarget::SingleEnemy;
+    hit.ignoreBlock = true;
+    card.effects = {hit};
+
+    hit.amount = 36;
+    card.upgradedEffects = {hit};
+
+    return card;
+}
+
+battle::Card makeMilkDescend()
+{
+    battle::Card card;
+    card.id = "milk_descend";
+    card.name = "奶龙下山";
+    card.cost = 1;
+    card.type = battle::CardType::Power;
+    card.target = battle::CardTarget::Self;
+    card.rarity = battle::CardRarity::Uncommon;
+
+    card.effects = {
+        makeEffect(battle::EffectKind::AddPower, 2)
+    };
+    card.upgradedCost = 0;
+
+    return card;
+}
+
+battle::Card makeMentalFortress()
+{
+    battle::Card card;
+    card.id = "mental_fortress";
+    card.name = "心灵壁垒";
+    card.cost = 1;
+    card.type = battle::CardType::Power;
+    card.target = battle::CardTarget::Self;
+    card.rarity = battle::CardRarity::Uncommon;
+
+    card.effects = {
+        makeEffect(battle::EffectKind::AddPower, 4)
+    };
+    card.upgradedEffects = {
+        makeEffect(battle::EffectKind::AddPower, 6)
+    };
+
+    return card;
+}
+
+battle::Card makeRejectWithHand()
+{
+    battle::Card card;
+    card.id = "reject_with_hand";
+    card.name = "以手拒之";
+    card.cost = 1;
+    card.type = battle::CardType::Skill;
+    card.target = battle::CardTarget::SingleEnemy;
+    card.rarity = battle::CardRarity::Uncommon;
+    card.exhaust = true;
+
+    auto guard = makeEffect(battle::EffectKind::RejectWithHand, 5);
+    guard.target = battle::CardTarget::SingleEnemy;
+    card.effects = {guard};
+
+    guard.amount = 7;
+    card.upgradedEffects = {guard};
+
+    return card;
+}
+
+battle::Card makeSignatureMove()
+{
+    battle::Card card;
+    card.id = "signature_move";
+    card.name = "招牌技";
+    card.cost = 2;
+    card.type = battle::CardType::Attack;
+    card.target = battle::CardTarget::SingleEnemy;
+    card.rarity = battle::CardRarity::Uncommon;
+
+    auto hit = makeEffect(battle::EffectKind::Damage, 30);
+    hit.target = battle::CardTarget::SingleEnemy;
+    card.effects = {hit};
+
+    hit.amount = 40;
+    card.upgradedEffects = {hit};
+
+    return card;
+}
+
+battle::Card makeFlameMark()
+{
+    battle::Card card;
+    card.id = "flame_mark";
+    card.name = "火焰纹";
+    card.cost = 1;
+    card.type = battle::CardType::Skill;
+    card.target = battle::CardTarget::Self;
+    card.rarity = battle::CardRarity::Uncommon;
+
+    card.effects = {
+        makeEffect(battle::EffectKind::BoostNextAttack, 6)
+    };
+    card.upgradedEffects = {
+        makeEffect(battle::EffectKind::BoostNextAttack, 8)
+    };
+
+    return card;
+}
 
 } // namespace
 
@@ -631,7 +1298,37 @@ const std::vector<battle::Card>& getAllCards()
         makeDevotion(),
         makeBrilliance(),
         makeLessonLearned(),
-        makeTantrum()
+        makeTantrum(),
+         makeKai(),
+        makeHachi(),
+        makeHachiSpiderweb(),
+        makeKaiSlash(),
+        makeChantScaleReversal(),
+        makeIgnite(),
+        makeCombust(),
+        makeReverseTechnique(),
+        makeDustExplosion(),
+        makeFurnaceOpen(),
+        makeMahoraga(),
+        makeTenAgito(),
+        makeVowStart(),
+        makeKaiCombo(),
+        makeChantMeteor(),
+        makeTenDogs(),
+        makeTenElephant(),
+        makeVowFurnace(),
+        makeKindle(),
+        makeTenNue(),
+        makeShootFire(),
+        makeVowSlash(),
+        makeDomainChimera(),
+        makeDomainShrine(),
+        makeWorldSlash(),
+        makeMilkDescend(),
+        makeMentalFortress(),
+        makeRejectWithHand(),
+        makeSignatureMove(),
+        makeFlameMark()
     };
 
     return cards;
@@ -653,6 +1350,7 @@ bool isCardUpgradable(const battle::Card& card)
            !card.upgradedEffects.empty() ||
            card.upgradedRetain ||
            card.upgradedEthereal ||
+           card.upgradedInnate ||
            card.losesEtherealOnUpgrade;
 }
 

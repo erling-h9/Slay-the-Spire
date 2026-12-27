@@ -321,7 +321,7 @@ inline battle::EntityDefinition getStrangeBirdDefinition()
     third.actions = {strikeAndCurse, expose};
 
     enemy.pattern = {first, second, third};
-
+    enemy.rank = battle::EnemyRank::Elite;
     return enemy;
 }
 
@@ -330,9 +330,7 @@ inline battle::EntityDefinition getStrangeBirdDefinition()
 //   第 1 回合：攻击 5。
 //   第 2 回合：攻击 7。
 //   第 3 回合：攻击 3 点 2 次，然后获得 2 点力量。
-// 覆甲机制（每个回合开始时获得等同层数的护甲，每个回合结束后层数 -1）
-// 尚未接入引擎：需要 A 增加覆甲状态与 EntityDefinition 的初始状态字段，
-// 等 A 实现后再在这里加上初始 9 层覆甲。
+// 覆甲机制：每个敌方回合开始时获得等同层数的护甲，每个回合结束后层数 -1。
 inline battle::EntityDefinition getSewerClamDefinition()
 {
     using namespace battle;
@@ -380,8 +378,7 @@ inline battle::EntityDefinition getSewerClamDefinition()
 
     enemy.pattern = {first, second, third};
 
-    // TODO(等 A 实现覆甲)：初始 9 层覆甲。
-
+    enemy.initialPlatedArmor = 9;
     return enemy;
 }
 
