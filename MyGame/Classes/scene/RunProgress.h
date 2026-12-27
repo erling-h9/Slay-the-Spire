@@ -15,6 +15,8 @@ struct RunProgress {
     std::vector<int> mapVisited;
     int mapCurrent = -1;
     int battlesFought = 0;
+    // 已进入战斗节点但尚未结算；继续游戏时直接回到这场战斗。
+    bool pendingBattle = false;
 
     void reset(const std::string& id, int hp, const std::vector<std::string>& startingDeck,
                const std::vector<std::string>& startingRelics) {
@@ -28,6 +30,7 @@ struct RunProgress {
         mapVisited.clear();
         mapCurrent = -1;
         battlesFought = 0;
+        pendingBattle = false;
     }
 };
 

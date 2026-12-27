@@ -6,6 +6,7 @@
 
 #include "scene/MapNodeView.h"
 #include "scene/RunProgress.h"
+#include "scene/RunSave.h"
 #include "scene/SceneRouter.h"
 #include "app/SettingsLayer.h"
 #include "content/RelicDefinition.h"
@@ -417,6 +418,12 @@ void MapScene::onNodeClicked(int nodeId) {
     RunProgress& progress = runProgress();
     progress.mapVisited.assign(_visited.begin(), _visited.end());
     progress.mapCurrent = _current;
+    progress.pendingBattle = node->type == MapNodeType::Battle ||
+                             node->type == MapNodeType::Elite ||
+                             node->type == MapNodeType::Boss;
+    if (progress.pendingBattle) {
+        RunSave::save(progress);
+    }
     refreshStates();
     refreshMarker(true);
 

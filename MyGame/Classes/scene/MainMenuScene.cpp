@@ -2,9 +2,11 @@
 
 #include <functional>
 #include <string>
+#include <vector>
 
 #include "scene/SceneRouter.h"
 #include "scene/RunProgress.h"
+#include "scene/RunSave.h"
 #include "app/SettingsLayer.h"
 #include "ui/Art.h"
 #include "ui/Theme.h"
@@ -32,6 +34,11 @@ Scene* MainMenuScene::createScene() {
 bool MainMenuScene::init() {
     if (!BaseScene::init()) {
         return false;
+    }
+
+    // 回到菜单或重新启动时，优先恢复磁盘上的冒险进度。
+    if (RunSave::exists()) {
+        RunSave::load(runProgress());
     }
 
     buildBackground();
@@ -111,38 +118,61 @@ void MainMenuScene::buildMenuPanel() {
         std::function<void()> onClick;
     };
 
-    const MenuItem items[7] = {
-   {"开始游戏", UiButton::Style::Primary, []() {
-    SceneRouter::get().gotoCharacterSelect();
-}},
-{"联机对战", UiButton::Style::Ghost, []() {
-    SceneRouter::get().gotoRoom();
-}},
-    {"牌组", UiButton::Style::Ghost, []() {
+    std::vector<MenuItem> items;
+    if (RunSave::exists()) {
+        items.push_back({"继续游戏", UiButton::Style::Primary, []() {
+            RunProgress& progress = runProgress();
+            if (progress.characterId.empty()) {
+                RunSave::load(progress);
+            }
+            if (progress.characterId.empty()) {
+                SceneRouter::get().gotoCharacterSelect();
+                return;
+            }
+            if (progress.pendingBattle) {
+                SceneRouter::get().gotoBattle(progress.characterId);
+            } else {
+                SceneRouter::get().gotoMap();
+            }
+        }});
+        items.push_back({"新游戏", UiButton::Style::Ghost, []() {
+            SceneRouter::get().gotoCharacterSelect();
+        }});
+    } else {
+        items.push_back({"开始游戏", UiButton::Style::Primary, []() {
+            SceneRouter::get().gotoCharacterSelect();
+        }});
+    }
+
+    items.push_back({"联机对战", UiButton::Style::Ghost, []() {
+        SceneRouter::get().gotoRoom();
+    }});
+    items.push_back({"牌组", UiButton::Style::Ghost, []() {
         if (runProgress().deck.empty()) {
             Toast::show(Director::getInstance()->getRunningScene(), "先开始一局冒险");
         } else {
             SceneRouter::get().gotoDeck();
         }
-    }},
-    {"图鉴", UiButton::Style::Ghost, []() {
+    }});
+    items.push_back({"图鉴", UiButton::Style::Ghost, []() {
         SceneRouter::get().gotoCompendium();
-    }},
-    {"设置", UiButton::Style::Ghost, []() {
+    }});
+    items.push_back({"设置", UiButton::Style::Ghost, []() {
         SettingsLayer::open();
-    }},
-    {"制作人员", UiButton::Style::Ghost, []() {
+    }});
+    items.push_back({"制作人员", UiButton::Style::Ghost, []() {
         Toast::show(Director::getInstance()->getRunningScene(),
                     "A 战斗规则 · B 内容 · C 界面 · D 工程与联机", 2.6f);
-    }},
-    {"退出游戏", UiButton::Style::Danger, []() {
+    }});
+    items.push_back({"退出游戏", UiButton::Style::Danger, []() {
         Director::getInstance()->end();
-    }}
-};
-    const float firstY = 430.0f;
-    const float step = 54.0f;
+    }});
 
-    for (int i = 0; i < 7; ++i) {
+    const int count = static_cast<int>(items.size());
+    const float firstY = 430.0f;
+    const float step = count >= 8 ? 48.0f : 54.0f;
+
+    for (int i = 0; i < count; ++i) {
         UiButton* button = UiButton::create(items[i].text,
                                             Size(kButtonWidth, kButtonHeight),
                                             items[i].style,
@@ -158,9 +188,10 @@ void MainMenuScene::buildMenuPanel() {
     }
 
     // 分隔线：与参考图一致，把"开始 / 联机"和其余功能分开
+    const float dividerY = firstY - step * 1.5f;
     DrawNode* divider = DrawNode::create();
-    divider->drawLine(P(kPanelCenterX - 170.0f, 349.0f),
-                      P(kPanelCenterX + 170.0f, 349.0f),
+    divider->drawLine(P(kPanelCenterX - 170.0f, dividerY),
+                      P(kPanelCenterX + 170.0f, dividerY),
                       Theme::withAlpha(Theme::GOLD, 0.32f));
     addChild(divider, 10);
 }

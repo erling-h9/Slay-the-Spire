@@ -5,6 +5,7 @@
 
 #include "content/RelicDefinition.h"
 #include "scene/RunProgress.h"
+#include "scene/RunSave.h"
 #include "scene/SceneRouter.h"
 #include "ui/Art.h"
 #include "ui/Theme.h"
@@ -83,6 +84,7 @@ void TreasureScene::claim() {
     if (!_claimed && !_relicId.empty()) {
         _claimed = true;
         runProgress().relics.push_back(_relicId);
+        RunSave::save(runProgress());
     }
     SceneRouter::get().gotoMap();
 }

@@ -6,6 +6,7 @@
 #include "content/CardDatabase.h"
 #include "content/RunRules.h"
 #include "scene/RunProgress.h"
+#include "scene/RunSave.h"
 #include "scene/SceneRouter.h"
 #include "ui/Art.h"
 #include "ui/CardView.h"
@@ -104,6 +105,7 @@ void RestScene::buildMain() {
 void RestScene::rest() {
     RunProgress& progress = runProgress();
     progress.health = content::healthAfterRest(progress.health, progress.maxHealth);
+    RunSave::save(progress);
     SceneRouter::get().gotoMap();
 }
 
@@ -199,5 +201,6 @@ void RestScene::forge(int deckIndex) {
     RunProgress& progress = runProgress();
     if (deckIndex < 0 || deckIndex >= static_cast<int>(progress.upgraded.size())) return;
     progress.upgraded[deckIndex] = true;
+    RunSave::save(progress);
     SceneRouter::get().gotoMap();
 }

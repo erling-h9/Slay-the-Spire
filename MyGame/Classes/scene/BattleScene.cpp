@@ -11,6 +11,7 @@
 #include "content/EntityDatabase.h"
 #include "scene/CharacterPresets.h"
 #include "scene/RunProgress.h"
+#include "scene/RunSave.h"
 #include "scene/SceneRouter.h"
 #include "ui/Art.h"
 #include "ui/BattleFx.h"
@@ -708,6 +709,10 @@ void BattleScene::checkResult() {
     progress.relics = _run.relicIds;
     progress.gold = _run.gold;
     progress.battlesFought += 1;
+    if (won) {
+        progress.pendingBattle = false;
+        RunSave::save(progress);
+    }
 
     if (won) appendLog("战斗胜利！");
     else appendLog("你倒下了……");
@@ -758,6 +763,7 @@ void BattleScene::showReward() {
                                               progress.upgraded.push_back(false);
                                               _run.deckCardIds.push_back(cardId);
                                               appendLog("获得奖励牌：" + cardId);
+                                              RunSave::save(progress);
                                               SceneRouter::get().gotoMap();
                                           });
         view->setScale(1.15f);
@@ -808,6 +814,8 @@ void BattleScene::showResult(bool won) {
         UiButton* retry = UiButton::create("再试一次", Size(190.0f, 54.0f),
                                            UiButton::Style::Primary, [this]() {
                                                runProgress().health = runProgress().maxHealth;
+                                               runProgress().pendingBattle = true;
+                                               RunSave::save(runProgress());
                                                Director::getInstance()->replaceScene(
                                                    BattleScene::createScene(_characterId));
                                            });
