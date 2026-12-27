@@ -117,24 +117,29 @@ struct BattleSync::Impl {
     }
 
     void prepareCardRewards() {
-        std::vector<std::string> pool;
-        for (const auto& card : content::getAllCards()) {
-            if (card.rarity == battle::CardRarity::Starter ||
-                card.id == "milk_egg_card" || card.id == "strike" ||
-                card.id == "defend") continue;
-            // 联机双方固定使用奶龙牌池；不能把宿傩专属牌发给联机玩家，
-            // 否则下一场 Battle::start 会因为卡牌归属校验失败。
-            if (!card.characterId.empty() && card.characterId != "milk_dragon") continue;
-            pool.push_back(card.id);
-        }
         std::mt19937 rng(std::random_device{}());
-        std::shuffle(pool.begin(), pool.end(), rng);
         for (auto& player : room.players) {
             player.cardRewards.clear();
             player.rewardChosen = false;
+            // 联机角色与单机一致：hero 0 = 奶龙，hero 1 = 宿傩。
+            // 每名玩家的奖励牌池必须匹配自己的角色，否则下一场开战会校验失败。
+            if (player.upgraded.size() != player.deck.size()) {
+                player.upgraded.resize(player.deck.size(), false);
+            }
+            const std::string characterId =
+                player.hero == 1 ? "sukuna" : "milk_dragon";
+            std::vector<std::string> pool;
+            for (const auto& card : content::getAllCards()) {
+                if (card.rarity == battle::CardRarity::Starter ||
+                    card.id == "milk_egg_card" || card.id == "strike" ||
+                    card.id == "defend") continue;
+                if (!card.characterId.empty() &&
+                    card.characterId != characterId) continue;
+                pool.push_back(card.id);
+            }
+            std::shuffle(pool.begin(), pool.end(), rng);
             for (std::size_t i = 0; i < 3 && i < pool.size(); ++i)
                 player.cardRewards.push_back(pool[i]);
-            std::shuffle(pool.begin(), pool.end(), rng);
         }
         room.relicRewards.clear();
         room.rewardChooser = -1;
@@ -145,9 +150,8 @@ struct BattleSync::Impl {
         std::vector<std::string> pool;
         for (const auto& relic : content::getAllRelics()) {
             if (!relic.obtainable) continue;
-            // 联机角色统一按 milk_dragon 建战斗，不能发宿傩专属等不兼容遗物。
-            if (!relic.requiredCharacterId.empty() &&
-                relic.requiredCharacterId != "milk_dragon") continue;
+            // 联机宝箱只抽普通遗物，不能抽角色专属遗物（如奶龙吊坠盒、宿傩的手指）。
+            if (!relic.requiredCharacterId.empty()) continue;
             bool owned = false;
             for (const auto& player : room.players) {
                 if (std::find(player.relics.begin(), player.relics.end(), relic.id) !=
@@ -261,6 +265,7 @@ struct BattleSync::Impl {
                 if (c.value < 0 || static_cast<std::size_t>(c.value) >= rewards.size())
                     return reject(error, "卡牌奖励编号无效。");
                 room.players[actor].deck.push_back(rewards[static_cast<std::size_t>(c.value)]);
+                room.players[actor].upgraded.push_back(false);
             }
             room.players[actor].rewardChosen = true;
             if (room.players[0].rewardChosen && room.players[1].rewardChosen) finishReward();

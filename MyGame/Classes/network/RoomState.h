@@ -28,9 +28,11 @@ struct PlayerView {
     std::string status;  // 供界面显示的姿态、遗物与状态
     std::vector<HandCard> hand;
     std::vector<std::string> deck;
+    std::vector<bool> upgraded;
     std::vector<std::string> relics;
     std::vector<std::string> cardRewards;
     bool rewardChosen = false;
+    int sukunaFingerCount = 0;
 };
 
 struct RoomState {

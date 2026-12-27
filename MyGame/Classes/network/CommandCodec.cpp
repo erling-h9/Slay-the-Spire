@@ -40,6 +40,12 @@ void writeInts(JsonWriter& w, const char* key, const std::vector<int>& values) {
     for (int value : values) w.Int(value);
     w.EndArray();
 }
+void writeBools(JsonWriter& w, const char* key, const std::vector<bool>& values) {
+    w.Key(key);
+    w.StartArray();
+    for (bool value : values) w.Int(value ? 1 : 0);
+    w.EndArray();
+}
 
 bool readInt(const Value& v, const char* key, int& n, int max = 1000000) {
     if (!v.HasMember(key) || !v[key].IsInt()) return false;
@@ -68,6 +74,16 @@ bool readStrings(const Value& v, const char* key, std::vector<std::string>& out,
         std::string value;
         if (!textValue(item, value, maxText)) return false;
         out.push_back(std::move(value));
+    }
+    return true;
+}
+bool readBools(const Value& v, const char* key, std::vector<bool>& out,
+               SizeType maxCount = 128) {
+    if (!v.HasMember(key) || !v[key].IsArray() || v[key].Size() > maxCount) return false;
+    out.clear();
+    for (const auto& item : v[key].GetArray()) {
+        if (!item.IsInt() || (item.GetInt() != 0 && item.GetInt() != 1)) return false;
+        out.push_back(item.GetInt() != 0);
     }
     return true;
 }
@@ -114,25 +130,29 @@ void writePlayer(JsonWriter& w, const PlayerView& p) {
     }
     w.EndArray();
     writeStrings(w, "deck", p.deck);
+    writeBools(w, "upgraded", p.upgraded);
     writeStrings(w, "relics", p.relics);
     writeStrings(w, "cardRewards", p.cardRewards);
     field(w, "rewardChosen", p.rewardChosen ? 1 : 0);
+    field(w, "sukunaFingerCount", p.sukunaFingerCount);
     w.EndObject();
 }
 
 bool readPlayer(const Value& v, PlayerView& p) {
     int ready;
     int rewardChosen;
-    if (!v.IsObject() || v.MemberCount() != 14 ||
+    if (!v.IsObject() || v.MemberCount() != 16 ||
         !readInt(v, "hero", p.hero, 1) || !readInt(v, "ready", ready, 1) ||
         !readInt(v, "hp", p.hp) || !readInt(v, "maxHp", p.maxHp) || p.hp > p.maxHp ||
         !readInt(v, "block", p.block) || !readInt(v, "energy", p.energy) ||
         !readInt(v, "draw", p.draw) || !readInt(v, "discard", p.discard) ||
         !readText(v, "status", p.status) || !v.HasMember("hand") ||
         !v["hand"].IsArray() || v["hand"].Size() > 10 ||
-        !readStrings(v, "deck", p.deck) || !readStrings(v, "relics", p.relics) ||
+        !readStrings(v, "deck", p.deck) || !readBools(v, "upgraded", p.upgraded) ||
+        !readStrings(v, "relics", p.relics) ||
         !readStrings(v, "cardRewards", p.cardRewards, 3, 96) ||
-        !readInt(v, "rewardChosen", rewardChosen, 1)) return false;
+        !readInt(v, "rewardChosen", rewardChosen, 1) ||
+        !readInt(v, "sukunaFingerCount", p.sukunaFingerCount)) return false;
     p.ready = ready != 0;
     const auto& cards = v["hand"];
     for (SizeType i = 0; i < cards.Size(); ++i) {

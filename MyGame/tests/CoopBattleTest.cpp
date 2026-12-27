@@ -28,7 +28,8 @@ int findCard(const net::PlayerView& player, const std::string& id)
 
 int main()
 {
-    // Exercise every pairing so that passives never depend on seat or card pool.
+    // Exercise every pairing (same or different character) using real characters:
+    // hero 0 = milk_dragon, hero 1 = sukuna.
     for (int host = 0; host <= 1; ++host) {
         for (int guest = 0; guest <= 1; ++guest) {
             net::RoomState pair;
@@ -39,10 +40,11 @@ int main()
             check(match.start(pair, 7), "all co-op decks pass ownership checks");
             for (int round = 1; round <= 2; ++round) {
                 for (int seat = 0; seat < 2; ++seat) {
-                    const bool guard = (seat == 0 ? host : guest) == 0;
+                    const int hero = seat == 0 ? host : guest;
                     const auto& player = pair.players[seat];
-                    check(player.block == (guard ? 2 : 0), "guard block follows hero");
-                    check(player.energy == (guard ? 3 : 4), "spark energy follows hero");
+                    check(player.maxHp == (hero == 0 ? 70 : 80), "real character max hp");
+                    check(player.block == 0, "no co-op-only guard passive");
+                    check(player.energy == 3, "no co-op-only energy passive");
                 }
                 if (round == 1) {
                     std::string reason;
@@ -66,10 +68,10 @@ int main()
     check(state.phase == net::Phase::Fighting, "fight phase starts");
     check(state.active == 0 && state.round == 1, "host acts first");
     check(state.enemyHp == 124, "shared boss starts at full health");
-    check(state.players[0].hp == 76 && state.players[1].hp == 68,
-          "heroes have separate health totals");
-    check(state.players[0].block == 2, "guard passive applies at start");
-    check(state.players[1].energy == 4, "spark passive applies at start");
+    check(state.players[0].hp == 70 && state.players[1].hp == 80,
+          "milk dragon and sukuna use their real health totals");
+    check(state.players[0].block == 0, "milk dragon starts without extra block");
+    check(state.players[1].energy == 3, "sukuna starts with normal energy");
     check(!state.players[0].hand.empty() &&
           !state.players[1].hand.empty(), "both players draw a hand");
 
@@ -115,14 +117,14 @@ int main()
           "guest ends the round after acting");
     check(state.active == 0 && state.round == 2,
           "boss resolves once and the next round returns to host");
-    check(state.players[0].hp == 70,
-          "boss attack is applied to host with its block");
-    check(state.players[1].hp == 60,
+    check(state.players[0].hp == 62,
+          "boss attack is applied to host");
+    check(state.players[1].hp == 72,
           "same boss action is applied to guest");
-    check(state.players[0].block == 2,
-          "guard passive returns at the next round");
-    check(state.players[1].energy == 4,
-          "spark passive returns at the next round");
+    check(state.players[0].block == 0,
+          "no guard passive at the next round");
+    check(state.players[1].energy == 3,
+          "no spark passive at the next round");
     check(state.log.size() <= 12, "battle log stays within its cap");
     check(!state.intent.empty() && !state.enemyStatus.empty(),
           "boss intent and status are present");

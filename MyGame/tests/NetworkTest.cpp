@@ -157,9 +157,12 @@ TEST_CASE(completeCooperativeVictory) {
         for (int j = 0; j < static_cast<int>(hero.hand.size()); ++j) {
             const auto& card = hero.hand[j];
             if (card.cost > hero.energy) { costly = j; continue; }
-            int score = card.id == "milk_egg_card" ? 5 :
-                        card.id == "milk_combo" ? 4 : card.id == "strike" ? 3 :
-                        card.id == "wrath" ? 2 : 1;
+            // 真实角色加入联机后，宿主奶龙、队友宿傩各有自己的牌；
+            // 测试脚本优先打出攻击牌并避免无脑进入愤怒姿态。
+            int score = card.id == "milk_egg_card" ? 8 :
+                        card.id == "hachi" ? 7 : card.id == "kai" ? 6 :
+                        card.id == "milk_combo" ? 5 : card.id == "strike" ? 4 :
+                        card.id == "wrath" ? 0 : 2;
             if (score > best) { best = score; pick = j; }
         }
         const int rev = state.revision;
