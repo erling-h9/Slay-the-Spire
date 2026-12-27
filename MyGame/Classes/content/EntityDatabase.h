@@ -385,4 +385,136 @@ inline battle::EntityDefinition getSewerClamDefinition()
     return enemy;
 }
 
+// 戒律钟僧（精英，id 暂定 bell_monk）：
+// 80 点生命。
+// 被动（待 A 实现）：每个玩家回合内，玩家每打出第 3 张牌（第 6、9…张同理），
+//   对玩家造成 3 点可被格挡的伤害；回合结束重新计数。
+// 意图三回合循环：
+//   第 1 回合：攻击 8。
+//   第 2 回合：获得 10 点格挡，获得 1 点力量。
+//   第 3 回合：攻击 2 点 3 次（获得 1 点力量后实际为 3 点 3 次）。
+inline battle::EntityDefinition getBellMonkDefinition()
+{
+    using namespace battle;
+
+    EntityDefinition enemy;
+    enemy.id = "bell_monk";
+    enemy.name = "戒律钟僧";
+    enemy.maxHealth = 80;
+
+    EnemyAction strike;
+    strike.kind = EnemyActionKind::Attack;
+    strike.amount = 8;
+    strike.hits = 1;
+
+    EnemyAction guard;
+    guard.kind = EnemyActionKind::Block;
+    guard.amount = 10;
+
+    EnemyAction strengthen;
+    strengthen.kind = EnemyActionKind::ApplyStatus;
+    strengthen.status = StatusKind::Strength;
+    strengthen.amount = 1;
+    strengthen.targetPlayer = false;
+
+    EnemyAction toll;
+    toll.kind = EnemyActionKind::Attack;
+    toll.amount = 2;
+    toll.hits = 3;
+
+    EnemyIntentSpec first;
+    first.name = "钟击";
+    first.description = "攻击 8 点。";
+    first.actions = {strike};
+
+    EnemyIntentSpec second;
+    second.name = "入定";
+    second.description = "获得 10 点格挡，并获得 1 点力量。";
+    second.actions = {guard, strengthen};
+
+    EnemyIntentSpec third;
+    third.name = "连钟";
+    third.description = "攻击 2 点 3 次。";
+    third.actions = {toll};
+
+    enemy.pattern = {first, second, third};
+
+    // TODO(等 A 实现敌人被动)：每回合玩家第 3/6/... 张牌造成 3 点伤害。
+
+    return enemy;
+}
+
+// 鬼祟珊瑚群（精英，id 暂定 eerie_coral）：
+// 75 点生命。
+// 被动（待 A 实现）：每个回合内最多受到 20 点伤害。
+// 意图四回合循环：
+//   第 1 回合：不攻击，下回合开始时获得 10 点防御。
+//   第 2 回合：攻击 10。
+//   第 3 回合：攻击 8，并获得 3 点力量。
+//   第 4 回合：攻击 5 点 2 次（获得 3 点力量后实际为 8 点 2 次）。
+inline battle::EntityDefinition getEerieCoralDefinition()
+{
+    using namespace battle;
+
+    EntityDefinition enemy;
+    enemy.id = "eerie_coral";
+    enemy.name = "鬼祟珊瑚群";
+    enemy.maxHealth = 75;
+
+    EnemyAction strikeTen;
+    strikeTen.kind = EnemyActionKind::Attack;
+    strikeTen.amount = 10;
+    strikeTen.hits = 1;
+
+    EnemyAction strikeEight;
+    strikeEight.kind = EnemyActionKind::Attack;
+    strikeEight.amount = 8;
+    strikeEight.hits = 1;
+
+    EnemyAction strengthen;
+    strengthen.kind = EnemyActionKind::ApplyStatus;
+    strengthen.status = StatusKind::Strength;
+    strengthen.amount = 3;
+    strengthen.targetPlayer = false;
+
+    EnemyAction doubleStrike;
+    doubleStrike.kind = EnemyActionKind::Attack;
+    doubleStrike.amount = 5;
+    doubleStrike.hits = 2;
+
+    // 第 1 回合本身不行动；真正的“下回合开始时 +10 格挡”需要 A 的延迟动作，
+    // 目前先用 0 格挡占位，保证意图循环是 4 回合。
+    EnemyAction waitPlaceholder;
+    waitPlaceholder.kind = EnemyActionKind::Block;
+    waitPlaceholder.amount = 0;
+
+    EnemyIntentSpec first;
+    first.name = "珊瑚蓄势";
+    first.description = "不攻击；下回合开始时获得 10 点防御。";
+    first.actions = {waitPlaceholder};
+
+    EnemyIntentSpec second;
+    second.name = "尖刺穿刺";
+    second.description = "攻击 10 点。";
+    second.actions = {strikeTen};
+
+    EnemyIntentSpec third;
+    third.name = "珊瑚生长";
+    third.description = "攻击 8 点，并获得 3 点力量。";
+    third.actions = {strikeEight, strengthen};
+
+    EnemyIntentSpec fourth;
+    fourth.name = "群刺";
+    fourth.description = "攻击 5 点 2 次。";
+    fourth.actions = {doubleStrike};
+
+    enemy.pattern = {first, second, third, fourth};
+
+    // TODO(等 A 实现)：
+    // 1. 每回合最多受到 20 点伤害的被动；
+    // 2. 第 1 回合“下回合开始时获得 10 点格挡”的延迟动作（把 waitPlaceholder 换成它）。
+
+    return enemy;
+}
+
 } // namespace content
