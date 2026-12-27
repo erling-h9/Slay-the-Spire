@@ -1,6 +1,7 @@
 #include "scene/RoomScene.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <sstream>
 
 #include "scene/SceneRouter.h"
@@ -192,27 +193,37 @@ void RoomScene::buildLobby() {
     _ipButton->setName("RoomScene.IpInput");
     _lobby->addChild(_ipButton);
 
-    _createButton = UiButton::create("创建房间  ·  端口 9527",
+    _portButton = UiButton::create("", Size(365.0f, 42.0f),
+                                   UiButton::Style::Ghost,
+                                   [this]() {
+                                       _editingPort = true;
+                                       _portButton->setText("正在输入端口  ·  " + _port);
+                                   });
+    _portButton->setPosition(P(1002.0f, 470.0f));
+    _portButton->setName("RoomScene.PortInput");
+    _lobby->addChild(_portButton);
+
+    _createButton = UiButton::create("创建房间",
                                      Size(365.0f, 48.0f), UiButton::Style::Primary,
                                      [this]() { onCreateRoom(); });
-    _createButton->setPosition(P(1002.0f, 458.0f));
+    _createButton->setPosition(P(1002.0f, 408.0f));
     _createButton->setName("RoomScene.CreateRoom");
     _lobby->addChild(_createButton);
     _joinButton = UiButton::create("加入房间", Size(365.0f, 48.0f),
                                    UiButton::Style::Ghost,
                                    [this]() { onJoinRoom(); });
-    _joinButton->setPosition(P(1002.0f, 396.0f));
+    _joinButton->setPosition(P(1002.0f, 348.0f));
     _joinButton->setName("RoomScene.JoinRoom");
     _lobby->addChild(_joinButton);
 
     _leaveButton = UiButton::create("离开房间", Size(365.0f, 42.0f),
                                     UiButton::Style::Danger,
                                     [this]() { onLeaveRoom(); });
-    _leaveButton->setPosition(P(1002.0f, 330.0f));
+    _leaveButton->setPosition(P(1002.0f, 288.0f));
     _lobby->addChild(_leaveButton);
 
     addLabel(_lobby, "同机双开用 127.0.0.1，异机输入房主的局域网 IP",
-             14.0f, Theme::TEXT_DIM, P(1002.0f, 275.0f));
+             14.0f, Theme::TEXT_DIM, P(1002.0f, 230.0f));
     addPanel(_lobby, P(630, 147), Size(1184, 128));
     if (auto flame = Art::sprite("art/map/icon_node_boss.png")) {
         flame->setScale(92 / flame->getContentSize().height);
@@ -224,6 +235,7 @@ void RoomScene::buildLobby() {
              Theme::TEXT_MAIN, P(180, 123), Vec2(0, 0.5f));
     addLabel(_lobby, "房主创建房间，队友输入地址加入。\n双方选角并准备后，由房主开战。", 16,
              Theme::TEXT_DIM, P(850, 147), Vec2(0, 0.5f));
+    _campaignLabel = addLabel(_lobby, "", 22.0f, Theme::GOLD_LIGHT, P(640.0f, 585.0f));
 }
 
 void RoomScene::buildBattle() {
@@ -302,7 +314,12 @@ void RoomScene::update(float) {
 void RoomScene::refresh() {
     const net::RoomState& state = _sync.state();
     const net::Link link = _sync.link();
-    const bool fighting = state.phase != net::Phase::Lobby;
+    const bool fighting = state.phase == net::Phase::Fighting ||
+                          state.phase == net::Phase::Won ||
+                          state.phase == net::Phase::Lost;
+    const bool campaign = state.phase == net::Phase::Map ||
+                          state.phase == net::Phase::CardReward ||
+                          state.phase == net::Phase::RelicReward;
     _lobby->setVisible(!fighting);
     _battle->setVisible(fighting);
     refreshLinkStatus();
@@ -355,12 +372,39 @@ void RoomScene::refresh() {
         } else {
             _ipButton->setText((_editingIp ? "正在输入  ·  " : "房主 IPv4  ·  ") + _ip);
         }
+        if (!_editingPort) {
+            _portButton->setText("端口  ·  " + _port);
+        }
         _ipButton->setEnabled(link == net::Link::Offline || link == net::Link::Disconnected);
+        _portButton->setEnabled(link == net::Link::Offline || link == net::Link::Disconnected);
         _createButton->setEnabled(link == net::Link::Offline ||
                                   link == net::Link::Disconnected);
         _joinButton->setEnabled(link == net::Link::Offline ||
                                 link == net::Link::Disconnected);
         _leaveButton->setEnabled(link != net::Link::Offline);
+        if (campaign) {
+            _createButton->setVisible(false);
+            _joinButton->setVisible(false);
+            _ipButton->setVisible(false);
+            _portButton->setVisible(false);
+            _leaveButton->setVisible(true);
+            _heroButtons[0]->setVisible(false);
+            _heroButtons[1]->setVisible(false);
+            _readyButton->setVisible(false);
+            _startButton->setVisible(false);
+            if (state.phase == net::Phase::Map) refreshMap();
+            else refreshRewards();
+        } else {
+            _createButton->setVisible(true);
+            _joinButton->setVisible(true);
+            _ipButton->setVisible(true);
+            _portButton->setVisible(true);
+            _heroButtons[0]->setVisible(true);
+            _heroButtons[1]->setVisible(true);
+            _readyButton->setVisible(true);
+            _startButton->setVisible(true);
+            _leaveButton->setVisible(true);
+        }
     } else {
         const bool ongoing = state.phase == net::Phase::Fighting;
         _handHint->setVisible(ongoing);
@@ -435,6 +479,73 @@ void RoomScene::refresh() {
     }
 }
 
+void RoomScene::refreshMap() {
+    for (UiButton* button : _campaignButtons) {
+        if (button) button->removeFromParentAndCleanup(true);
+    }
+    _campaignButtons.clear();
+    const auto& state = _sync.state();
+    _campaignLabel->setString("地图同步完成 · 房主选择下一节点");
+    const bool canChoose = _sync.link() == net::Link::Online && _sync.seat() == 0 && !_sync.pending();
+    for (std::size_t i = 0; i < state.mapOptions.size(); ++i) {
+        const int id = state.mapOptions[i];
+        const auto it = std::find_if(state.map.begin(), state.map.end(),
+            [id](const net::MapNodeView& node) { return node.id == id; });
+        if (it == state.map.end()) continue;
+        const char* names[] = {"普通战斗", "精英战斗", "休息", "宝箱", "首领"};
+        const std::string text = "节点 " + std::to_string(id) + " · " + names[(std::max)(0, (std::min)(4, it->type))];
+        UiButton* button = UiButton::create(text, Size(300.0f, 52.0f),
+            UiButton::Style::Primary, [this, id]() {
+                if (!_sync.chooseMapNode(id)) showMessage(_sync.message());
+            });
+        button->setPosition(P(640.0f, 470.0f - static_cast<float>(i) * 70.0f));
+        button->setEnabled(canChoose);
+        _lobby->addChild(button, 10);
+        _campaignButtons.push_back(button);
+    }
+}
+
+void RoomScene::refreshRewards() {
+    for (UiButton* button : _campaignButtons) {
+        if (button) button->removeFromParentAndCleanup(true);
+    }
+    _campaignButtons.clear();
+    const auto& state = _sync.state();
+    const int seat = _sync.seat();
+    if (state.phase == net::Phase::CardReward && seat >= 0 && seat < 2) {
+        _campaignLabel->setString("战斗奖励 · 请选择一张卡牌");
+        const auto& rewards = state.players[seat].cardRewards;
+        for (std::size_t i = 0; i < rewards.size(); ++i) {
+            UiButton* button = UiButton::create(rewards[i], Size(260.0f, 58.0f),
+                UiButton::Style::Primary, [this, i]() {
+                    if (!_sync.chooseCardReward(static_cast<int>(i))) showMessage(_sync.message());
+                });
+            button->setPosition(P(430.0f + static_cast<float>(i) * 210.0f, 420.0f));
+            button->setEnabled(!state.players[seat].rewardChosen && !_sync.pending());
+            _lobby->addChild(button, 10);
+            _campaignButtons.push_back(button);
+        }
+        UiButton* skip = UiButton::create("跳过奖励", Size(180.0f, 44.0f), UiButton::Style::Ghost,
+            [this]() { if (!_sync.skipCardReward()) showMessage(_sync.message()); });
+        skip->setPosition(P(640.0f, 300.0f));
+        skip->setEnabled(!state.players[seat].rewardChosen && !_sync.pending());
+        _lobby->addChild(skip, 10);
+        _campaignButtons.push_back(skip);
+    } else if (state.phase == net::Phase::RelicReward) {
+        _campaignLabel->setString(state.rewardChooser == seat ? "宝箱奖励 · 请选择一件遗物" : "等待另一名队员选择遗物");
+        for (std::size_t i = 0; i < state.relicRewards.size(); ++i) {
+            UiButton* button = UiButton::create(state.relicRewards[i], Size(280.0f, 58.0f),
+                UiButton::Style::Primary, [this, i]() {
+                    if (!_sync.chooseRelicReward(static_cast<int>(i))) showMessage(_sync.message());
+                });
+            button->setPosition(P(500.0f + static_cast<float>(i) * 280.0f, 420.0f));
+            button->setEnabled(state.rewardChooser == seat && !_sync.pending());
+            _lobby->addChild(button, 10);
+            _campaignButtons.push_back(button);
+        }
+    }
+}
+
 void RoomScene::refreshCards() {
     for (UiButton* button : _cardButtons) {
         if (button != nullptr) {
@@ -498,8 +609,14 @@ void RoomScene::showMessage(const std::string& text) {
 
 void RoomScene::onCreateRoom() {
     _editingIp = false;
+    _editingPort = false;
     _sentInitialHero = false;
-    if (!_sync.host(9527)) {
+    const unsigned long value = std::strtoul(_port.c_str(), nullptr, 10);
+    if (value < 1 || value > 65535) {
+        showMessage("端口必须是 1 到 65535。请输入有效端口。");
+        return;
+    }
+    if (!_sync.host(static_cast<unsigned short>(value))) {
         showMessage(_sync.message().empty() ? "创建房间失败，请检查端口。" : _sync.message());
     }
     refresh();
@@ -507,12 +624,18 @@ void RoomScene::onCreateRoom() {
 
 void RoomScene::onJoinRoom() {
     _editingIp = false;
+    _editingPort = false;
     _sentInitialHero = false;
     if (_ip.empty()) {
         showMessage("请输入房主电脑的 IPv4 地址。");
         return;
     }
-    if (!_sync.join(_ip, 9527)) {
+    const unsigned long value = std::strtoul(_port.c_str(), nullptr, 10);
+    if (value < 1 || value > 65535) {
+        showMessage("端口必须是 1 到 65535。请输入有效端口。");
+        return;
+    }
+    if (!_sync.join(_ip, static_cast<unsigned short>(value))) {
         showMessage(_sync.message().empty() ? "连接失败，请检查 IP 与防火墙。" : _sync.message());
     }
     refresh();
@@ -589,30 +712,39 @@ void RoomScene::onEndTurn() {
 
 void RoomScene::onKeyReleased(EventKeyboard::KeyCode code) {
     const int key = static_cast<int>(code);
-    if (_editingIp) {
+    if (_editingIp || _editingPort) {
         if (key == static_cast<int>(EventKeyboard::KeyCode::KEY_ESCAPE) ||
             key == static_cast<int>(EventKeyboard::KeyCode::KEY_ENTER) ||
             key == static_cast<int>(EventKeyboard::KeyCode::KEY_KP_ENTER)) {
             _editingIp = false;
+            _editingPort = false;
             if (_ip.empty()) _ip = "127.0.0.1";
             _ipButton->setText("房主 IPv4  ·  " + _ip);
+            _portButton->setText("端口  ·  " + _port);
             return;
         }
+        std::string& editing = _editingPort ? _port : _ip;
         if (code == EventKeyboard::KeyCode::KEY_DELETE) {
-            _ip.clear();
+            editing.clear();
         } else if (key == static_cast<int>(EventKeyboard::KeyCode::KEY_BACKSPACE)) {
-            if (!_ip.empty()) _ip.pop_back();
+            if (!editing.empty()) editing.pop_back();
         } else if (key >= static_cast<int>(EventKeyboard::KeyCode::KEY_0) &&
                    key <= static_cast<int>(EventKeyboard::KeyCode::KEY_9)) {
-            if (_ip.size() < 15) {
-                _ip.push_back(static_cast<char>('0' + key -
+            const std::size_t limit = _editingPort ? 5 : 15;
+            if (editing.size() < limit) {
+                editing.push_back(static_cast<char>('0' + key -
                     static_cast<int>(EventKeyboard::KeyCode::KEY_0)));
             }
-        } else if (key == static_cast<int>(EventKeyboard::KeyCode::KEY_PERIOD) &&
-                   _ip.size() < 15) {
-            _ip.push_back('.');
+        } else if (!_editingPort &&
+                   key == static_cast<int>(EventKeyboard::KeyCode::KEY_PERIOD) &&
+                   editing.size() < 15) {
+            editing.push_back('.');
         }
-        _ipButton->setText("正在输入  ·  " + _ip);
+        if (_editingPort) {
+            _portButton->setText("正在输入端口  ·  " + _port);
+        } else {
+            _ipButton->setText("正在输入  ·  " + _ip);
+        }
         return;
     }
 
