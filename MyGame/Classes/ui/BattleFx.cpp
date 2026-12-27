@@ -1,5 +1,6 @@
 #include "ui/BattleFx.h"
 
+#include <algorithm>
 #include <cmath>
 #include <random>
 #include <string>
@@ -17,23 +18,31 @@ Color4F toColor4F(const Color3B& color, float alpha) {
 }  // namespace
 
 void BattleFx::slash(Node* layer, const Vec2& pos, float angleDeg,
-                     const Color3B& color, float scale) {
+                     const Color3B& color, float scale, float delay) {
     if (layer == nullptr) return;
 
     DrawNode* node = DrawNode::create();
+    // 外发光
+    Vec2 glow[4] = {Vec2(-122.0f, 0.0f), Vec2(-8.0f, -24.0f),
+                    Vec2(118.0f, 0.0f), Vec2(-8.0f, 24.0f)};
+    node->drawSolidPoly(glow, 4, toColor4F(color, 0.20f));
+
     Vec2 mainSlash[4] = {Vec2(-96.0f, 0.0f), Vec2(-10.0f, -14.0f),
                          Vec2(92.0f, 0.0f), Vec2(-10.0f, 14.0f)};
     node->drawSolidPoly(mainSlash, 4, toColor4F(color, 0.95f));
 
     Vec2 thinSlash[4] = {Vec2(-120.0f, 0.0f), Vec2(-20.0f, -5.0f),
                          Vec2(118.0f, 0.0f), Vec2(-20.0f, 5.0f)};
-    node->drawSolidPoly(thinSlash, 4, Color4F(1.0f, 0.97f, 0.85f, 0.75f));
+    node->drawSolidPoly(thinSlash, 4, Color4F(1.0f, 0.97f, 0.85f, 0.85f));
+    node->drawLine(Vec2(-108.0f, 0.0f), Vec2(104.0f, 0.0f),
+                   Color4F(1.0f, 0.99f, 0.92f, 0.92f));
 
     node->setPosition(pos);
     node->setRotation(angleDeg);
     node->setScale(scale * 0.55f);
     node->setOpacity(0);
     node->runAction(Sequence::create(
+        DelayTime::create((std::max)(0.0f, delay)),
         Spawn::create(FadeIn::create(0.04f),
                       ScaleTo::create(0.16f, scale * 1.22f), nullptr),
         Spawn::create(ScaleTo::create(0.10f, scale * 1.34f), FadeOut::create(0.20f), nullptr),
@@ -41,7 +50,7 @@ void BattleFx::slash(Node* layer, const Vec2& pos, float angleDeg,
     layer->addChild(node, 60);
 }
 
-void BattleFx::sparks(Node* layer, const Vec2& pos, const Color3B& color, int count) {
+void BattleFx::sparks(Node* layer, const Vec2& pos, const Color3B& color, int count, float delay) {
     if (layer == nullptr) return;
 
     Node* root = Node::create();
@@ -64,7 +73,9 @@ void BattleFx::sparks(Node* layer, const Vec2& pos, const Color3B& color, int co
             RemoveSelf::create(), nullptr));
         root->addChild(spark);
     }
-    root->runAction(Sequence::create(DelayTime::create(0.45f), RemoveSelf::create(), nullptr));
+    root->runAction(Sequence::create(
+        DelayTime::create((std::max)(0.0f, delay)),
+        DelayTime::create(0.45f), RemoveSelf::create(), nullptr));
     layer->addChild(root, 61);
 }
 
@@ -154,4 +165,24 @@ void BattleFx::screenFlash(Node* layer, const Size& size, const Color4F& color) 
     flash->drawSolidRect(Vec2::ZERO, Vec2(size.width, size.height), color);
     flash->runAction(Sequence::create(FadeOut::create(0.20f), RemoveSelf::create(), nullptr));
     layer->addChild(flash, 200);
+}
+
+void BattleFx::screenShake(Node* layer, float strength, float duration) {
+    if (layer == nullptr || strength <= 0.0f) return;
+
+    const int shakeTag = 0x5A17;
+    layer->stopActionByTag(shakeTag);
+    layer->setPosition(Vec2::ZERO);
+
+    const float step = duration / 6.0f;
+    Action* shake = Sequence::create(
+        MoveBy::create(step, Vec2(strength, 0.0f)),
+        MoveBy::create(step, Vec2(-strength * 2.0f, 0.0f)),
+        MoveBy::create(step, Vec2(strength * 2.0f, 0.0f)),
+        MoveBy::create(step, Vec2(-strength * 2.0f, 0.0f)),
+        MoveBy::create(step, Vec2(strength, 0.0f)),
+        MoveTo::create(step, Vec2::ZERO),
+        nullptr);
+    shake->setTag(shakeTag);
+    layer->runAction(shake);
 }

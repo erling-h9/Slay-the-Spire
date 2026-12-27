@@ -6,9 +6,9 @@
 class BattleFx {
 public:
     static void slash(cocos2d::Node* layer, const cocos2d::Vec2& pos, float angleDeg,
-                      const cocos2d::Color3B& color, float scale = 1.0f);
+                      const cocos2d::Color3B& color, float scale = 1.0f, float delay = 0.0f);
     static void sparks(cocos2d::Node* layer, const cocos2d::Vec2& pos,
-                       const cocos2d::Color3B& color, int count = 10);
+                       const cocos2d::Color3B& color, int count = 10, float delay = 0.0f);
     static void impact(cocos2d::Node* layer, const cocos2d::Vec2& pos,
                        const cocos2d::Color3B& color);
     static void damageNumber(cocos2d::Node* layer, const cocos2d::Vec2& pos, const std::string& text,
@@ -18,4 +18,5 @@ public:
     static void ring(cocos2d::Node* layer, const cocos2d::Vec2& pos, const cocos2d::Color3B& color);
     static void screenFlash(cocos2d::Node* layer, const cocos2d::Size& size,
                             const cocos2d::Color4F& color);
+    static void screenShake(cocos2d::Node* layer, float strength, float duration = 0.24f);
 };
