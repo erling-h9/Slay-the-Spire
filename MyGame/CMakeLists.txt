@@ -60,7 +60,6 @@ set(LAN_HEADERS
 include(CTest)
 if(BUILD_TESTING)
     add_library(TestCore STATIC
-        Classes/battle/Battle.cpp Classes/battle/CardPile.cpp
         Classes/battle/CardEffect.cpp Classes/content/CardDatabase.cpp
         ${LAN_SOURCES} ${LAN_HEADERS})
     target_compile_features(TestCore PUBLIC cxx_std_14)
@@ -103,25 +102,19 @@ endif()
 # add cross-platforms source files and header files
 list(APPEND GAME_SOURCE
      Classes/AppDelegate.cpp
-     Classes/HelloWorldScene.cpp
 
      # ---- ??????????????? ----
-     Classes/battle/Battle.cpp
      Classes/battle/CardEffect.cpp
-     Classes/battle/CardPile.cpp
 
      # ---- ???????????? ----
      Classes/content/CardDatabase.cpp
-     Classes/content/EntityDatabase.cpp
      )
 list(APPEND GAME_HEADER
      Classes/AppDelegate.h
-     Classes/HelloWorldScene.h
 
      # ---- ??????????????? ----
      Classes/battle/Battle.h
      Classes/battle/BattleObserver.h
-     Classes/battle/BattleRules.h
      Classes/battle/Card.h
      Classes/battle/CardEffect.h
      Classes/battle/CardPile.h
@@ -187,6 +180,7 @@ list(APPEND GAME_HEADER
      Classes/scene/DeckScene.h
      Classes/scene/CompendiumScene.h
      Classes/scene/RunProgress.h
+     Classes/scene/CharacterPresets.h
      )
 # ---- D: ?????????????????????????????? ----
 list(APPEND GAME_SOURCE ${LAN_SOURCES} Classes/scene/RoomScene.cpp Classes/app/SettingsLayer.cpp)
