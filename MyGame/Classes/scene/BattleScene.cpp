@@ -381,16 +381,25 @@ EntityViewData BattleScene::makeEnemyData(std::size_t index) const {
         const battle::EnemyIntentSpec& intent = intents[index];
         int total = 0;
         bool attacking = false;
+        std::string damageText;
         for (const auto& action : intent.actions) {
-            if (action.kind == battle::EnemyActionKind::Attack) {
-                attacking = true;
-                total += action.amount * (std::max)(1, action.hits);
+            if (action.kind != battle::EnemyActionKind::Attack) continue;
+            attacking = true;
+            const int hits = (std::max)(1, action.hits);
+            const int perHit = _battle.previewEnemyAttackDamage(index, action);
+            total += perHit * hits;
+            if (!damageText.empty()) damageText += " + ";
+            damageText += std::to_string(perHit);
+            if (hits > 1) {
+                damageText += "×" + std::to_string(hits);
             }
         }
         data.intent.attacking = attacking;
         data.intent.damage = total;
         data.intent.text = intent.name.empty() ? (attacking ? "攻击" : "行动") : intent.name;
-        if (attacking && total > 0) data.intent.text += " " + std::to_string(total);
+        if (attacking && !damageText.empty()) {
+            data.intent.text += " " + damageText;
+        }
     } else {
         data.intent.attacking = enemy.intentAttack;
         data.intent.damage = enemy.attackDamage;

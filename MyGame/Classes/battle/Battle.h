@@ -289,6 +289,23 @@ public:
         return currentEnemyIntents_;
     }
 
+    // 界面显示意图用：返回该敌人当前 buff、玩家易伤/姿态和防御条件都计算后的单段伤害。
+    int previewEnemyAttackDamage(std::size_t enemyIndex,
+                                 const EnemyAction& action) const
+    {
+        if (enemyIndex >= enemies_.size() ||
+            enemies_[enemyIndex].health <= 0) {
+            return 0;
+        }
+        int amount = action.amount;
+        if (action.playerBlockThreshold >= 0 &&
+            player_.block >= action.playerBlockThreshold) {
+            amount = action.alternativeAmount;
+        }
+        return computeDamage(enemies_[enemyIndex], player_, amount,
+                             false, true);
+    }
+
     bool setEnemyIntent(std::size_t index, bool attacking, int damage)
     {
         if (isFinished() || resolving_ || index >= enemies_.size() ||
