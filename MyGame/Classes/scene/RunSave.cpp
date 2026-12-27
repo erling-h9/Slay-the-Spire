@@ -1,5 +1,6 @@
 #include "scene/RunSave.h"
 
+#include <algorithm>
 #include <map>
 #include <sstream>
 #include <string>
@@ -124,6 +125,14 @@ bool RunSave::load(RunProgress& progress) {
     loaded.mapCurrent = toInt(values, "mapCurrent", -1);
     loaded.deck = split(toText(values, "deck"));
     loaded.relics = split(toText(values, "relics"));
+
+    // 旧版本会把初始遗物写进存档；现在初始不再赠送遗物，读取旧档时一并清理。
+    loaded.relics.erase(
+        std::remove_if(loaded.relics.begin(), loaded.relics.end(),
+                       [](const std::string& id) {
+                           return id == "milk_egg" || id == "sukuna_finger";
+                       }),
+        loaded.relics.end());
 
     for (const std::string& value : split(toText(values, "mapVisited"))) {
         try {

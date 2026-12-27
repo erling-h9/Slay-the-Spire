@@ -35,7 +35,7 @@ inline const std::vector<CharacterPreset>& characterPresets() {
             {"strike", "strike", "strike", "strike", "strike",
              "defend", "defend", "defend", "defend", "defend",
              "calm", "wrath"},
-            {"milk_egg"},
+            {},
             cocos2d::Color4F(0.95f, 0.80f, 0.42f, 1.0f)
         },
         {
@@ -48,7 +48,7 @@ inline const std::vector<CharacterPreset>& characterPresets() {
             {"strike", "strike", "strike", "strike", "strike",
              "defend", "defend", "defend", "defend", "defend",
              "kai", "hachi"},
-            {"sukuna_finger"},
+            {},
             cocos2d::Color4F(0.88f, 0.22f, 0.20f, 1.0f)
         }
     };

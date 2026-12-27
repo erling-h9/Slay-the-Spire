@@ -1,4 +1,4 @@
-﻿//一个可选角色需要提供哪些初始数据
+//一个可选角色需要提供哪些初始数据
 #pragma once
 
 #include "battle/EntityDefinition.h"
@@ -31,9 +31,7 @@ inline CharacterDefinition getMilkDragonDefinition()
         "calm", "wrath"
     };
 
-    character.startingRelics = {
-        "milk_egg"
-    };
+    character.startingRelics = {};
 
     return character;
 }
@@ -51,9 +49,7 @@ inline CharacterDefinition getSukunaDefinition()
         "kai", "hachi"
     };
 
-    character.startingRelics = {
-        "sukuna_finger"
-    };
+    character.startingRelics = {};
 
     return character;
 }
