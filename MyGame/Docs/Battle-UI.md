@@ -182,3 +182,11 @@
 - 两个角色只是皮肤不同：奶龙路线为熊大（`boss_bear`，`boss_bear.png`），宿傩路线为五条悟（`boss_gojo`，`boss_gojo.png`），底层使用同一个 `getFinalBossDefinition(characterId)`。
 - 进入首领节点时保存 `pendingBoss`，继续游戏会回到同一场首领战。
 - 普通小怪 `brute` 显示名恢复为数据中的“普通小怪”（不再使用 C 侧的“深渊潜水者”）。
+
+## 二十一、v1.7：拉取 content-b 并补敌人图片占位（2026-12-27）
+
+- 合并 `origin/feat/content-b` 最新提交 `0ba27e2`：保留队友的敌人定义、首领共用机制、故障机器人、小啃兽联动和遗物效果。
+- 不修改队友的 `EntityDatabase` 数值与机制，只调整 `CharacterPresets.h` 中的图片映射和遭遇列表图片路径。
+- 恢复素材库中的 `angler.png`、`cultist.png`、`jelly.png`、`plant.png`、`squid.png`、`whale.png`；小啃兽使用 `centipede.png` / `werewolf.png`。
+- 图片映射：异鸟→`angler.png`，戒律钟僧→`cultist.png`，鬼祟珊瑚群→`plant.png`，下水道蚌→`jelly.png`，故障机器人→`whale.png`。
+- 现有存档和初始遗物逻辑继续保留；`squid.png` 暂作备用素材。
