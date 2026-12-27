@@ -41,12 +41,8 @@ battle::EntityDefinition enemyDefinitionFor(const std::string& id) {    if (id =
         return def;
     }
     if (id == "wet_conch") return content::getWetConchDefinition();
-    if (id == "angler") return content::getAnglerDefinition();
-    if (id == "cultist") return content::getCultistDefinition();
-    if (id == "jelly") return content::getJellyDefinition();
-    if (id == "plant") return content::getPlantDefinition();
-    if (id == "squid") return content::getSquidDefinition();
-    if (id == "whale") return content::getWhaleDefinition();
+    if (id == "strange_bird") return content::getStrangeBirdDefinition();
+    if (id == "sewer_clam") return content::getSewerClamDefinition();
     if (id == "boss_bear") return content::getBearBossDefinition();
     if (id == "boss_gojo") return content::getGojoBossDefinition();
     if (id == "big_slime") return content::getBigSlimeDefinition();

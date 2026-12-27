@@ -2,24 +2,27 @@
 
 总览图：`Docs/design/design-enemies.png`
 
-当前素材库（`Resources/art/enemies`）共有 10 张怪物图：
+敌人机制与定义以队友合入的 `EntityDatabase.h` 为准；`art/enemies` 中的图片只是素材占位，不决定敌人的数值或行为。
 
-| 文件 | 名称 | 当前用途 |
+| 图片 | 对应敌人 | 使用位置 |
 | --- | --- | --- |
-| `diver.png` | 深渊潜水者 | 普通战第 1 场，`brute` 的显示名与形象 |
-| `crab.png` | 潮湿海螺 | 普通战第 2 场，`wet_conch` |
-| `big_slime.png` | 大史莱姆 | 普通战第 3 场；二阶段会分裂成小史莱姆 |
-| `small_slime.png` | 小史莱姆 | 普通战第 4 场；同时也是大史莱姆的分裂形态 |
-| `angler.png` | 鮟鱇 | 普通战轮换第 5 场，`angler` |
-| `cultist.png` | 邪教徒 | 精英战轮换，`cultist` |
-| `jelly.png` | 水母 | 普通战轮换第 6 场，`jelly` |
-| `plant.png` | 植物 | 精英战轮换，`plant` |
-| `squid.png` | 乌贼 | 精英战轮换，`squid` |
-| `whale.png` | 鲸 | 精英战轮换，`whale` |
+| `diver.png` | `brute`（深渊潜水者） | 普通战轮换 |
+| `crab.png` | `wet_conch`（潮湿海螺） | 普通战轮换 |
+| `big_slime.png` | `big_slime`（大史莱姆） | 普通战轮换 |
+| `small_slime.png` | `small_slime`（小史莱姆） | 大史莱姆分裂形态 |
+| `centipede.png` | `biter_first`（小啃兽·第一只） | 普通战成对遭遇 |
+| `werewolf.png` | `biter_second`（小啃兽·第二只） | 普通战成对遭遇 |
+| `jelly.png` | `sewer_clam`（下水道蚌） | 普通战轮换 |
+| `whale.png` | `fault_robot`（故障机器人） | 普通战轮换 |
+| `angler.png` | `strange_bird`（异鸟） | 精英战轮换 |
+| `cultist.png` | `bell_monk`（戒律钟僧） | 精英战轮换 |
+| `plant.png` | `eerie_coral`（鬼祟珊瑚群） | 精英战轮换 |
+| `squid.png` | 备用素材 | 当前未使用 |
 
 说明：
 
-- 普通战使用 6 种基础怪物轮换：深渊潜水者、潮湿海螺、大史莱姆、小史莱姆、鮟鱇、水母。
-- 精英战使用独立的 4 种怪物轮换：邪教徒、植物、乌贼、鲸；精英和普通怪不共用形象。
-- 大史莱姆分裂时仍会生成两只小史莱姆；小史莱姆本身也作为独立普通敌人出现。
-- 地图的精英 / 首领节点已有独立的 Boss 形象与 Boss 遭遇数据：奶龙路线最终 Boss 为熊大，宿傩路线最终 Boss 为五条悟。
+- 普通战按 `encounterForBattle()` 轮换：小啃兽双人组、深渊潜水者、潮湿海螺、大史莱姆、下水道蚌、故障机器人。
+- 精英战按 `eliteEncounterForBattle()` 轮换：异鸟、戒律钟僧、鬼祟珊瑚群。
+- 小啃兽按 B 的文档成对出场：`biter_first` 使用骨蜈蚣素材，`biter_second` 使用翼狼素材。
+- 大史莱姆分裂时生成小史莱姆，继续使用 `small_slime.png`。
+- 最终 Boss 使用独立素材：奶龙路线为熊大，宿傩路线为五条悟。

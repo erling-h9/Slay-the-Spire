@@ -68,39 +68,38 @@ inline const std::vector<EnemyPreset>& demoEncounter() {
         {"wet_conch", "art/enemies/crab.png"},
         {"big_slime", "art/enemies/big_slime.png"},
         {"small_slime", "art/enemies/small_slime.png"},
-        {"angler", "art/enemies/angler.png"},
-        {"cultist", "art/enemies/cultist.png"},
-        {"jelly", "art/enemies/jelly.png"},
-        {"plant", "art/enemies/plant.png"},
-        {"squid", "art/enemies/squid.png"},
-        {"whale", "art/enemies/whale.png"},
         {"biter_first", "art/enemies/centipede.png"},
-        {"biter_second", "art/enemies/centipede.png"}
+        {"biter_second", "art/enemies/werewolf.png"},
+        {"strange_bird", "art/enemies/angler.png"},
+        {"sewer_clam", "art/enemies/jelly.png"},
+        {"bell_monk", "art/enemies/cultist.png"},
+        {"eerie_coral", "art/enemies/plant.png"},
+        {"fault_robot", "art/enemies/whale.png"}
     };
     return enemies;
 }
 
 inline const std::vector<EnemyPreset>& encounterForBattle(int battleIndex) {
-    // 普通战使用 6 种基础怪物，精英战使用另外 4 种怪物，形象互不混用。
+    // 普通战使用队友定义的普通敌人；小啃兽按 B 的文档成对出场，大史莱姆会分裂成小史莱姆。
     static const std::vector<std::vector<EnemyPreset>> encounters = {
+        {{"biter_first", "art/enemies/centipede.png"},
+         {"biter_second", "art/enemies/werewolf.png"}},
         {{"brute", "art/enemies/diver.png"}},
         {{"wet_conch", "art/enemies/crab.png"}},
         {{"big_slime", "art/enemies/big_slime.png"}},
-        {{"small_slime", "art/enemies/small_slime.png"}},
-        {{"angler", "art/enemies/angler.png"}},
-        {{"jelly", "art/enemies/jelly.png"}}
+        {{"sewer_clam", "art/enemies/jelly.png"}},
+        {{"fault_robot", "art/enemies/whale.png"}}
     };
     const size_t index = static_cast<size_t>((battleIndex < 0 ? 0 : battleIndex) % encounters.size());
     return encounters[index];
 }
 
 inline const std::vector<EnemyPreset>& eliteEncounterForBattle(int battleIndex) {
-    // 精英战固定轮换另外 4 种怪物，使用独立敌人数据与更强数值。
+    // 精英战使用队友定义的精英敌人，形象只沿用素材库，不改变敌人机制。
     static const std::vector<std::vector<EnemyPreset>> encounters = {
-        {{"cultist", "art/enemies/cultist.png"}},
-        {{"plant", "art/enemies/plant.png"}},
-        {{"squid", "art/enemies/squid.png"}},
-        {{"whale", "art/enemies/whale.png"}}
+        {{"strange_bird", "art/enemies/angler.png"}},
+        {{"bell_monk", "art/enemies/cultist.png"}},
+        {{"eerie_coral", "art/enemies/plant.png"}}
     };
     const size_t index = static_cast<size_t>((battleIndex < 0 ? 0 : battleIndex) % encounters.size());
     return encounters[index];
@@ -113,7 +112,12 @@ inline std::string enemyPortrait(const std::string& id) {
         {"small_slime", "art/enemies/small_slime.png"},
         {"wet_conch", "art/enemies/crab.png"},
         {"biter_first", "art/enemies/centipede.png"},
-        {"biter_second", "art/enemies/centipede.png"},
+        {"biter_second", "art/enemies/werewolf.png"},
+        {"strange_bird", "art/enemies/angler.png"},
+        {"sewer_clam", "art/enemies/jelly.png"},
+        {"bell_monk", "art/enemies/cultist.png"},
+        {"eerie_coral", "art/enemies/plant.png"},
+        {"fault_robot", "art/enemies/whale.png"},
         {"centipede", "art/enemies/centipede.png"},
         {"werewolf", "art/enemies/werewolf.png"},
         {"diver", "art/enemies/diver.png"},
