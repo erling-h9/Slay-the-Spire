@@ -159,7 +159,23 @@ inline RelicDefinition getLanternDefinition()
     relic.effects.push_back(effect);
     return relic;
 }
+inline RelicDefinition getSukunaFingerDefinition()
+{
+    RelicDefinition relic;
+    relic.id = "sukuna_finger";
+    relic.name = "宿傩的手指";
+    relic.description =
+        "击败敌人会积累手指层数；后续由战斗引擎处理升级、回复和能量上限。";
+    relic.requiredCharacterId = "sukuna";
+    relic.obtainable = false;
 
+    // 目前先作为角色专属遗物登记。
+    // 不在此处写 BattleStart 效果，避免它错误触发。
+    relic.trigger = RelicTrigger::BattleStart;
+    relic.everyN = 1;
+
+    return relic;
+}
 inline const std::vector<RelicDefinition>& getAllRelics()
 {
     static const std::vector<RelicDefinition> definitions = [] {
@@ -170,6 +186,7 @@ inline const std::vector<RelicDefinition>& getAllRelics()
         result.push_back(getOrichalcumDefinition());
         result.push_back(getVajraDefinition());
         result.push_back(getLanternDefinition());
+        result.push_back(getSukunaFingerDefinition());
 
         // 测试样例，不是 B 的正式遗物设计。
         RelicDefinition attackRelic;

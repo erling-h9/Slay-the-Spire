@@ -20,6 +20,10 @@ struct Combatant {
 
     explicit Combatant(int initialHealth = 0)
         : health(initialHealth) {}
+        int platedArmor = 0;
+        long long burn = 0;
+        long long dust = 0;
+        int intangible = 0;
 };
 
 enum class PlayCardResult {

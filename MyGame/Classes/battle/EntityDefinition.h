@@ -35,7 +35,7 @@ struct EnemyIntentSpec {
     std::string description;
     std::vector<EnemyAction> actions;
 };
-
+enum class EnemyRank { Normal, Elite, Boss };
 struct EntityDefinition {
     // 保留原有前三个字段的顺序。
     std::string id;
@@ -47,6 +47,10 @@ struct EntityDefinition {
     // 0 表示没有二阶段；50 表示生命不超过最大生命的 50%。
     int phaseTwoHealthPercent = 0;
     std::vector<EnemyIntentSpec> phaseTwoPattern;
+    EnemyRank rank = EnemyRank::Normal;
+    int initialPlatedArmor = 0;
+    // 为将来的人工制品等“开局状态”保留；0 表示没有。
+    int initialArtifact = 0;
 };
 
 } // namespace battle

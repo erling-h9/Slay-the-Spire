@@ -586,7 +586,56 @@ battle::Card makeTantrum()
 
     return card;
 }
+battle::Card makeKai()
+{
+    battle::Card card;
+    card.id = "kai";
+    card.name = "解";
+    card.cost = 1;
+    card.type = battle::CardType::Attack;
+    card.target = battle::CardTarget::SingleEnemy;
+    card.rarity = battle::CardRarity::Starter;
+    card.tags = {"slash"};
 
+    auto hit = makeEffect(battle::EffectKind::Damage, 2);
+    hit.repeat = battle::RepeatMode::Times;
+    hit.times = 4;
+    hit.target = battle::CardTarget::SingleEnemy;
+    card.effects = {hit};
+
+    hit.amount = 3;
+    card.upgradedEffects = {hit};
+
+    return card;
+}
+battle::Card makeHachi()
+{
+    battle::Card card;
+    card.id = "hachi";
+    card.name = "捌";
+    card.cost = 2;
+    card.type = battle::CardType::Attack;
+    card.target = battle::CardTarget::SingleEnemy;
+    card.rarity = battle::CardRarity::Starter;
+    card.tags = {"slash"};
+
+    auto firstHit = makeEffect(battle::EffectKind::Damage, 10);
+    firstHit.target = battle::CardTarget::SingleEnemy;
+
+    auto bonusHit = makeEffect(battle::EffectKind::Damage, 4);
+    bonusHit.target = battle::CardTarget::SingleEnemy;
+    bonusHit.condition =
+        battle::EffectCondition::TargetHealthAtLeastPercent;
+    bonusHit.healthPercent = 50;
+
+    card.effects = {firstHit, bonusHit};
+
+    firstHit.amount = 12;
+    bonusHit.amount = 6;
+    card.upgradedEffects = {firstHit, bonusHit};
+
+    return card;
+}
 } // namespace
 
 const std::vector<battle::Card>& getAllCards()
@@ -631,7 +680,9 @@ const std::vector<battle::Card>& getAllCards()
         makeDevotion(),
         makeBrilliance(),
         makeLessonLearned(),
-        makeTantrum()
+        makeTantrum(),
+         makeKai(),
+        makeHachi()
     };
 
     return cards;
