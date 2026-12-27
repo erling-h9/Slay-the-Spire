@@ -71,13 +71,10 @@ inline const std::vector<EnemyPreset>& demoEncounter() {
 }
 
 inline const std::vector<EnemyPreset>& encounterForBattle(int battleIndex) {
+    // 单怪规则：一场战斗只出现一个敌人，按场次在两种普通敌人之间轮换。
     static const std::vector<std::vector<EnemyPreset>> encounters = {
-        {{"brute", "art/enemies/diver.png"},
-         {"big_slime", "art/enemies/big_slime.png"}},
-        {{"wet_conch", "art/enemies/crab.png"},
-         {"brute", "art/enemies/diver.png"}},
-        {{"big_slime", "art/enemies/big_slime.png"},
-         {"wet_conch", "art/enemies/crab.png"}}
+        {{"brute", "art/enemies/diver.png"}},
+        {{"wet_conch", "art/enemies/crab.png"}}
     };
     const size_t index = static_cast<size_t>((battleIndex < 0 ? 0 : battleIndex) % encounters.size());
     return encounters[index];
