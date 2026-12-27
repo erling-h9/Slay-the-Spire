@@ -100,6 +100,7 @@ bool RunSave::save(const RunProgress& progress) {
     out << "gold=" << progress.gold << "\n";
     out << "battlesFought=" << progress.battlesFought << "\n";
     out << "pendingBattle=" << (progress.pendingBattle ? 1 : 0) << "\n";
+    out << "pendingElite=" << (progress.pendingElite ? 1 : 0) << "\n";
     out << "pendingBoss=" << (progress.pendingBoss ? 1 : 0) << "\n";
     out << "mapCurrent=" << progress.mapCurrent << "\n";
     out << "mapVisited=" << joinInts(progress.mapVisited) << "\n";
@@ -123,18 +124,21 @@ bool RunSave::load(RunProgress& progress) {
     loaded.gold = toInt(values, "gold", 0);
     loaded.battlesFought = toInt(values, "battlesFought", 0);
     loaded.pendingBattle = toInt(values, "pendingBattle", 0) != 0;
+    loaded.pendingElite = toInt(values, "pendingElite", 0) != 0;
     loaded.pendingBoss = toInt(values, "pendingBoss", 0) != 0;
     loaded.mapCurrent = toInt(values, "mapCurrent", -1);
     loaded.deck = split(toText(values, "deck"));
     loaded.relics = split(toText(values, "relics"));
 
-    // 旧版本会把初始遗物写进存档；现在初始不再赠送遗物，读取旧档时一并清理。
-    loaded.relics.erase(
-        std::remove_if(loaded.relics.begin(), loaded.relics.end(),
-                       [](const std::string& id) {
-                           return id == "milk_egg" || id == "sukuna_finger";
-                       }),
-        loaded.relics.end());
+    // 旧版本曾有一次误删初始遗物；读取旧档时补回对应角色的初始遗物。
+    const std::string starterRelic = loaded.characterId == "sukuna"
+        ? "sukuna_finger"
+        : (loaded.characterId == "milk_dragon" ? "milk_egg" : "");
+    if (!starterRelic.empty() &&
+        std::find(loaded.relics.begin(), loaded.relics.end(), starterRelic) ==
+            loaded.relics.end()) {
+        loaded.relics.insert(loaded.relics.begin(), starterRelic);
+    }
 
     for (const std::string& value : split(toText(values, "mapVisited"))) {
         try {

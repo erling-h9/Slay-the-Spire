@@ -562,7 +562,7 @@ inline battle::EntityDefinition getCultistDefinition()
     EntityDefinition enemy;
     enemy.id = "cultist";
     enemy.name = "邪教徒";
-    enemy.maxHealth = 42;
+    enemy.maxHealth = 54;
 
     EnemyAction charm;
     charm.kind = EnemyActionKind::ApplyStatus;
@@ -587,6 +587,7 @@ inline battle::EntityDefinition getCultistDefinition()
     EnemyIntentSpec second{"暗刃", "攻击 7 点。", {slash}};
     EnemyIntentSpec third{"狂热连斩", "攻击 4 点 2 次，并获得 6 点格挡。", {fanatic, guard}};
     enemy.pattern = {first, second, third};
+    enemy.rank = battle::EnemyRank::Elite;
     return enemy;
 }
 
@@ -635,7 +636,7 @@ inline battle::EntityDefinition getPlantDefinition()
     EntityDefinition enemy;
     enemy.id = "plant";
     enemy.name = "植物";
-    enemy.maxHealth = 48;
+    enemy.maxHealth = 58;
 
     EnemyAction vine;
     vine.kind = EnemyActionKind::Attack;
@@ -664,6 +665,7 @@ inline battle::EntityDefinition getPlantDefinition()
     EnemyIntentSpec second{"根系抽击", "攻击 4 点 2 次，并获得 8 点格挡。", {entangle, guard}};
     EnemyIntentSpec third{"汲取", "攻击 9 点。", {drain}};
     enemy.pattern = {first, second, third};
+    enemy.rank = battle::EnemyRank::Elite;
     return enemy;
 }
 
@@ -673,7 +675,7 @@ inline battle::EntityDefinition getSquidDefinition()
     EntityDefinition enemy;
     enemy.id = "squid";
     enemy.name = "乌贼";
-    enemy.maxHealth = 46;
+    enemy.maxHealth = 56;
 
     EnemyAction ink;
     ink.kind = EnemyActionKind::Attack;
@@ -704,6 +706,7 @@ inline battle::EntityDefinition getSquidDefinition()
     EnemyIntentSpec second{"触腕连击", "攻击 2 点 4 次。", {tentacle}};
     EnemyIntentSpec third{"喷墨逃走", "获得 1 点力量，并获得 10 点格挡。", {strengthen, escape}};
     enemy.pattern = {first, second, third};
+    enemy.rank = battle::EnemyRank::Elite;
     return enemy;
 }
 
@@ -713,7 +716,7 @@ inline battle::EntityDefinition getWhaleDefinition()
     EntityDefinition enemy;
     enemy.id = "whale";
     enemy.name = "鲸";
-    enemy.maxHealth = 72;
+    enemy.maxHealth = 88;
 
     EnemyAction breach;
     breach.kind = EnemyActionKind::Attack;
@@ -738,6 +741,7 @@ inline battle::EntityDefinition getWhaleDefinition()
     EnemyIntentSpec second{"鲸吞", "攻击 4 点 3 次。", {wave}};
     EnemyIntentSpec third{"深潜", "获得 1 点力量，并获得 14 点格挡。", {strengthen, guard}};
     enemy.pattern = {first, second, third};
+    enemy.rank = battle::EnemyRank::Elite;
     return enemy;
 }
 

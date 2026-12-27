@@ -35,7 +35,7 @@ inline const std::vector<CharacterPreset>& characterPresets() {
             {"strike", "strike", "strike", "strike", "strike",
              "defend", "defend", "defend", "defend", "defend",
              "calm", "wrath"},
-            {},
+            {"milk_egg"},
             cocos2d::Color4F(0.95f, 0.80f, 0.42f, 1.0f)
         },
         {
@@ -48,7 +48,7 @@ inline const std::vector<CharacterPreset>& characterPresets() {
             {"strike", "strike", "strike", "strike", "strike",
              "defend", "defend", "defend", "defend", "defend",
              "kai", "hachi"},
-            {},
+            {"sukuna_finger"},
             cocos2d::Color4F(0.88f, 0.22f, 0.20f, 1.0f)
         }
     };
@@ -79,15 +79,23 @@ inline const std::vector<EnemyPreset>& demoEncounter() {
 }
 
 inline const std::vector<EnemyPreset>& encounterForBattle(int battleIndex) {
-    // 单怪规则：一场战斗只出现一个敌人，全部 10 种怪物形象按场次轮流出现。
+    // 普通战使用 6 种基础怪物，精英战使用另外 4 种怪物，形象互不混用。
     static const std::vector<std::vector<EnemyPreset>> encounters = {
         {{"brute", "art/enemies/diver.png"}},
         {{"wet_conch", "art/enemies/crab.png"}},
         {{"big_slime", "art/enemies/big_slime.png"}},
         {{"small_slime", "art/enemies/small_slime.png"}},
         {{"angler", "art/enemies/angler.png"}},
+        {{"jelly", "art/enemies/jelly.png"}}
+    };
+    const size_t index = static_cast<size_t>((battleIndex < 0 ? 0 : battleIndex) % encounters.size());
+    return encounters[index];
+}
+
+inline const std::vector<EnemyPreset>& eliteEncounterForBattle(int battleIndex) {
+    // 精英战固定轮换另外 4 种怪物，使用独立敌人数据与更强数值。
+    static const std::vector<std::vector<EnemyPreset>> encounters = {
         {{"cultist", "art/enemies/cultist.png"}},
-        {{"jelly", "art/enemies/jelly.png"}},
         {{"plant", "art/enemies/plant.png"}},
         {{"squid", "art/enemies/squid.png"}},
         {{"whale", "art/enemies/whale.png"}}

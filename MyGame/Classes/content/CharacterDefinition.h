@@ -31,7 +31,9 @@ inline CharacterDefinition getMilkDragonDefinition()
         "calm", "wrath"
     };
 
-    character.startingRelics = {};
+    character.startingRelics = {
+        "milk_egg"
+    };
 
     return character;
 }
@@ -49,7 +51,9 @@ inline CharacterDefinition getSukunaDefinition()
         "kai", "hachi"
     };
 
-    character.startingRelics = {};
+    character.startingRelics = {
+        "sukuna_finger"
+    };
 
     return character;
 }

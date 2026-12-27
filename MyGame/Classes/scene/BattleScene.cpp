@@ -190,7 +190,9 @@ bool BattleScene::startModel() {
             : "boss_gojo";
         enemyDefs.push_back(enemyDefinitionFor(bossId));
     } else {
-        const auto& encounter = encounterForBattle(progress.battlesFought);
+        const auto& encounter = progress.pendingElite
+            ? eliteEncounterForBattle(progress.battlesFought)
+            : encounterForBattle(progress.battlesFought);
         for (const auto& enemy : encounter) {
             enemyDefs.push_back(enemyDefinitionFor(enemy.id));
         }
@@ -733,6 +735,7 @@ void BattleScene::checkResult() {
     progress.battlesFought += 1;
     if (won) {
         progress.pendingBattle = false;
+        progress.pendingElite = false;
         progress.pendingBoss = false;
         RunSave::save(progress);
     }
