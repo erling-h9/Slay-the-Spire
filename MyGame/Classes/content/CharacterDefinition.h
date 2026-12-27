@@ -1,4 +1,4 @@
-﻿//一个可选角色需要提供哪些初始数据
+//一个可选角色需要提供哪些初始数据
 #pragma once
 
 #include "battle/EntityDefinition.h"

@@ -106,16 +106,11 @@ void DeckScene::refresh() {
         if (definition == nullptr) continue;
         const Vec2 pos(640.0f + (k - (visible - 1) * 0.5f) * 176.0f, 360.0f);
 
-        CardView* view = CardView::create(*definition, static_cast<int>(index), [](int) {});
+        const bool upgraded = index < progress.upgraded.size() && progress.upgraded[index];
+        CardView* view = CardView::create(*definition, static_cast<int>(index), [](int) {},
+                                          upgraded);
         view->setScale(0.95f);
         view->setBasePosition(pos);
         _cardLayer->addChild(view, 2);
-
-        const bool upgraded = index < progress.upgraded.size() && progress.upgraded[index];
-        if (upgraded) {
-            Label* badge = Theme::label("已升级", 14.0f, Color4F(0.63f, 0.98f, 0.71f, 1.0f));
-            badge->setPosition(pos + Vec2(0.0f, 158.0f));
-            _cardLayer->addChild(badge, 4);
-        }
     }
 }

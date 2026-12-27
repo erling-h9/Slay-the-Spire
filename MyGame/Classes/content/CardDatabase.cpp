@@ -587,6 +587,7 @@ battle::Card makeTantrum()
 
     return card;
 }
+
 battle::Card makeKai()
 {
     battle::Card card;
@@ -597,6 +598,7 @@ battle::Card makeKai()
     card.target = battle::CardTarget::SingleEnemy;
     card.rarity = battle::CardRarity::Starter;
     card.tags = {"slash"};
+    card.characterId = "sukuna";
 
     auto hit = makeEffect(battle::EffectKind::Damage, 2);
     hit.repeat = battle::RepeatMode::Times;
@@ -619,6 +621,7 @@ battle::Card makeHachi()
     card.target = battle::CardTarget::SingleEnemy;
     card.rarity = battle::CardRarity::Starter;
     card.tags = {"slash"};
+    card.characterId = "sukuna";
 
     auto firstHit = makeEffect(battle::EffectKind::Damage, 10);
     firstHit.target = battle::CardTarget::SingleEnemy;

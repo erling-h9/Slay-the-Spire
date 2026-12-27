@@ -11,6 +11,7 @@
 #include "content/EntityDatabase.h"
 #include "scene/CharacterPresets.h"
 #include "scene/RunProgress.h"
+#include "scene/RunSave.h"
 #include "scene/SceneRouter.h"
 #include "ui/Art.h"
 #include "ui/BattleFx.h"
@@ -34,13 +35,20 @@ float enemyX(int index, int count) {
     return 720.0f + index * 170.0f;
 }
 
-battle::EntityDefinition enemyDefinitionFor(const std::string& id) {
-    if (id == "brute") {
+battle::EntityDefinition enemyDefinitionFor(const std::string& id) {    if (id == "brute") {
         battle::EntityDefinition def = content::getBruteDefinition();
         def.name = "深渊潜水者";
         return def;
     }
     if (id == "wet_conch") return content::getWetConchDefinition();
+    if (id == "angler") return content::getAnglerDefinition();
+    if (id == "cultist") return content::getCultistDefinition();
+    if (id == "jelly") return content::getJellyDefinition();
+    if (id == "plant") return content::getPlantDefinition();
+    if (id == "squid") return content::getSquidDefinition();
+    if (id == "whale") return content::getWhaleDefinition();
+    if (id == "boss_bear") return content::getBearBossDefinition();
+    if (id == "boss_gojo") return content::getGojoBossDefinition();
     if (id == "big_slime") return content::getBigSlimeDefinition();
     if (id == "small_slime") return content::getSmallSlimeDefinition();
     if (id == "biter_first") return content::getBiterFirstDefinition();
@@ -52,6 +60,29 @@ battle::EntityDefinition enemyDefinitionFor(const std::string& id) {
     fallback.name = id;
     fallback.maxHealth = 30;
     return fallback;
+}
+
+// 估算这张牌应该播放几次斩击特效：多段牌按段数播放，高伤害单段牌额外追加斩击。
+int visualHitCount(const battle::Card& card, int totalDamage) {
+    int hits = 0;
+    for (const auto& effect : card.effects) {
+        if (effect.kind == battle::EffectKind::Damage ||
+            effect.kind == battle::EffectKind::DamageAll ||
+            effect.kind == battle::EffectKind::DamageThenBlockEqual ||
+            effect.kind == battle::EffectKind::DamageWithMantra) {
+            hits += (effect.repeat == battle::RepeatMode::Times)
+                ? (std::max)(1, effect.times)
+                : 1;
+        }
+    }
+    if (hits == 0 && card.damage > 0) hits = 1;
+
+    if (totalDamage >= 30) {
+        hits = (std::max)(hits, 5);
+    } else if (totalDamage > 0) {
+        hits = (std::max)(hits, (totalDamage + 5) / 6);
+    }
+    return (std::min)(6, (std::max)(1, hits));
 }
 
 }  // namespace
@@ -157,9 +188,18 @@ bool BattleScene::startModel() {
     }
 
     std::vector<battle::EntityDefinition> enemyDefs;
-    const auto& encounter = encounterForBattle(progress.battlesFought);
-    for (const auto& enemy : encounter) {
-        enemyDefs.push_back(enemyDefinitionFor(enemy.id));
+    if (progress.pendingBoss) {
+        const std::string bossId = preset->id == "milk_dragon"
+            ? "boss_bear"
+            : "boss_gojo";
+        enemyDefs.push_back(enemyDefinitionFor(bossId));
+    } else {
+        const auto& encounter = progress.pendingElite
+            ? eliteEncounterForBattle(progress.battlesFought)
+            : encounterForBattle(progress.battlesFought);
+        for (const auto& enemy : encounter) {
+            enemyDefs.push_back(enemyDefinitionFor(enemy.id));
+        }
     }
 
     const unsigned int battleSeed = std::random_device{}();
@@ -283,8 +323,10 @@ void BattleScene::rebuildHand() {
             _battle.getHandCardCost(static_cast<std::size_t>(i)));
         const bool playable = canAct &&
             _battle.canPlayCardFromHand(static_cast<std::size_t>(i), -1);
+        const bool upgraded = _battle.isHandCardUpgraded(i);
         CardView* view = CardView::create(*definition, static_cast<int>(i),
-                                          [this](int index) { onCardClicked(index); });
+                                          [this](int index) { onCardClicked(index); },
+                                          upgraded);
         view->setActualCost(actualCost);
         view->setPlayable(playable);
         _handLayer->addChild(view);
@@ -334,7 +376,9 @@ void BattleScene::syncEnemyViews() {
 
     const int count = static_cast<int>(defs.size());
     for (int i = 0; i < count; ++i) {
-        EntityView* enemy = EntityView::create(enemyPortrait(defs[i].id), defs[i].name, 230.0f, false);
+        const float enemyHeight = defs[i].rank == battle::EnemyRank::Boss ? 300.0f : 230.0f;
+        EntityView* enemy = EntityView::create(enemyPortrait(defs[i].id), defs[i].name,
+                                               enemyHeight, false);
         enemy->setPosition(P(enemyX(i, count), 470.0f));
         addChild(enemy, 10);
         _enemyViews.push_back(enemy);
@@ -525,20 +569,45 @@ void BattleScene::playCard(int handIndex, int targetIndex,
 
             // 出牌命中特效
             bool hitAny = false;
+            int maxHitDamage = 0;
             const auto& enemies = _battle.getEnemies();
             for (size_t i = 0; i < enemies.size() && i < enemyHpBefore.size()
                                 && i < _enemyViews.size(); ++i) {
                 const int delta = enemyHpBefore[i] - enemies[i].health;
                 if (delta <= 0) continue;
                 hitAny = true;
+                maxHitDamage = (std::max)(maxHitDamage, delta);
                 _enemyViews[i]->playHit();
                 const Vec2 pos = _enemyViews[i]->getPosition() + Vec2(0.0f, 20.0f);
-                BattleFx::slash(this, pos, i == 0 ? -18.0f : 16.0f,
-                                Color3B(255, 214, 150), 1.0f);
-                BattleFx::impact(this, pos, Color3B(255, 180, 110));
-                BattleFx::sparks(this, pos, Color3B(255, 200, 130), 12);
+                const int visualHits = visualHitCount(*card, delta);
+                const bool heavy = delta >= 15;
+                const Color3B slashColor = heavy ? Color3B(255, 190, 110)
+                                                : Color3B(255, 220, 165);
+                const float baseAngle = (i % 2 == 0) ? -20.0f : 18.0f;
+                const float angleStep = visualHits > 1 ? 25.0f : 0.0f;
+                for (int hit = 0; hit < visualHits; ++hit) {
+                    const float offset = (hit - (visualHits - 1) * 0.5f);
+                    const float angle = baseAngle + offset * angleStep +
+                                        ((hit % 2 == 0) ? -6.0f : 6.0f);
+                    const float delay = (hit / 2) * 0.07f;
+                    BattleFx::slash(this,
+                                    pos + Vec2((hit % 2 == 0 ? -7.0f : 7.0f),
+                                               (hit % 3 == 0 ? -5.0f : 5.0f)),
+                                    angle, slashColor,
+                                    heavy ? 1.16f : 0.95f, delay);
+                    BattleFx::sparks(this, pos, slashColor,
+                                     heavy ? 8 : 5, delay + 0.03f);
+                }
+                BattleFx::impact(this, pos, heavy ? Color3B(255, 175, 100)
+                                                 : Color3B(255, 205, 140));
+                BattleFx::blood(this, pos, heavy ? 18 : 12);
+                if (heavy) {
+                    BattleFx::ring(this, pos, Color3B(255, 180, 110));
+                }
                 BattleFx::damageNumber(this, pos, "-" + std::to_string(delta),
-                                       Color3B(255, 226, 170), 34.0f);
+                                       heavy ? Color3B(255, 210, 140)
+                                             : Color3B(255, 226, 170),
+                                       heavy ? 42.0f : 34.0f);
             }
 
             const int playerLoss = playerHpBefore - _battle.getPlayer().health;
@@ -548,6 +617,7 @@ void BattleScene::playCard(int handIndex, int targetIndex,
                 BattleFx::damageNumber(this, pos, "-" + std::to_string(playerLoss),
                                        Color3B(255, 120, 100), 32.0f);
                 BattleFx::impact(this, pos, Color3B(230, 90, 70));
+                BattleFx::blood(this, pos, 14);
             } else if (playerGain > 0) {
                 const Vec2 pos = _playerView->getPosition();
                 BattleFx::damageNumber(this, pos, "+" + std::to_string(playerGain),
@@ -569,8 +639,15 @@ void BattleScene::playCard(int handIndex, int targetIndex,
                                wrath ? Color3B(255, 140, 90) : Color3B(140, 210, 255));
             }
 
-            if (hitAny && card->type == battle::CardType::Attack) {
-                BattleFx::screenFlash(this, _visible, Color4F(1.0f, 0.92f, 0.75f, 0.10f));
+            if (hitAny) {
+                const float flashAlpha = 0.10f +
+                    (std::min)(0.12f, static_cast<float>(maxHitDamage) * 0.004f);
+                BattleFx::screenFlash(this, _visible,
+                                      Color4F(1.0f, 0.92f, 0.75f, flashAlpha));
+                if (maxHitDamage >= 20) {
+                    BattleFx::screenShake(this,
+                                          5.5f + (std::min)(4.5f, maxHitDamage * 0.12f));
+                }
             }
             break;
         }
@@ -651,13 +728,34 @@ void BattleScene::onEndTurn() {
 
     scheduleOnce([this](float) {
         const auto& enemies = _battle.getEnemies();
+        const auto& intents = _battle.getEnemyIntents();
         for (size_t i = 0; i < _enemyViews.size() && i < enemies.size(); ++i) {
             if (enemies[i].health > 0 && enemies[i].intentAttack) {
                 _enemyViews[i]->playAttackLunge();
                 if (_playerView) {
                     _playerView->playHit();
                     const Vec2 pos = _playerView->getPosition() + Vec2(0.0f, 12.0f);
-                    BattleFx::slash(this, pos, 24.0f, Color3B(240, 130, 96), 0.85f);
+                    int hits = 1;
+                    if (i < intents.size()) {
+                        int actionHits = 0;
+                        for (const auto& action : intents[i].actions) {
+                            if (action.kind == battle::EnemyActionKind::Attack) {
+                                actionHits += (std::max)(1, action.hits);
+                            }
+                        }
+                        if (actionHits > 0) hits = actionHits;
+                    }
+                    hits = (std::min)(6, hits);
+                    for (int hit = 0; hit < hits; ++hit) {
+                        const float offset = hit - (hits - 1) * 0.5f;
+                        BattleFx::slash(this, pos + Vec2((hit % 2 == 0 ? -6.0f : 6.0f),
+                                                         (hit % 3 == 0 ? -4.0f : 4.0f)),
+                                        22.0f + offset * 26.0f,
+                                        Color3B(240, 130, 96), 0.9f,
+                                        (hit / 2) * 0.07f);
+                        BattleFx::sparks(this, pos, Color3B(240, 130, 96),
+                                         5, (hit / 2) * 0.07f + 0.02f);
+                    }
                     BattleFx::impact(this, pos, Color3B(235, 110, 80));
                 }
             }
@@ -679,6 +777,11 @@ void BattleScene::resolveEnemyTurn() {
             BattleFx::damageNumber(this, pos, "-" + std::to_string(before - after),
                                    Color3B(255, 110, 90), 36.0f);
             BattleFx::screenFlash(this, _visible, Color4F(0.75f, 0.10f, 0.06f, 0.20f));
+            BattleFx::blood(this, pos, 16);
+            if (before - after >= 10) {
+                BattleFx::screenShake(this,
+                                      4.0f + (std::min)(4.0f, (before - after) * 0.15f));
+            }
         }
     } else if (blockBefore > 0 && _playerView != nullptr) {
         BattleFx::shieldPulse(this, _playerView->getPosition(), Color3B(130, 190, 255));
@@ -714,6 +817,12 @@ void BattleScene::checkResult() {
     progress.relics = _run.relicIds;
     progress.gold = _run.gold;
     progress.battlesFought += 1;
+    if (won) {
+        progress.pendingBattle = false;
+        progress.pendingElite = false;
+        progress.pendingBoss = false;
+        RunSave::save(progress);
+    }
 
     if (won) appendLog("战斗胜利！");
     else appendLog("你倒下了……");
@@ -764,6 +873,7 @@ void BattleScene::showReward() {
                                               progress.upgraded.push_back(false);
                                               _run.deckCardIds.push_back(cardId);
                                               appendLog("获得奖励牌：" + cardId);
+                                              RunSave::save(progress);
                                               SceneRouter::get().gotoMap();
                                           });
         view->setScale(1.15f);
@@ -814,6 +924,8 @@ void BattleScene::showResult(bool won) {
         UiButton* retry = UiButton::create("再试一次", Size(190.0f, 54.0f),
                                            UiButton::Style::Primary, [this]() {
                                                runProgress().health = runProgress().maxHealth;
+                                               runProgress().pendingBattle = true;
+                                               RunSave::save(runProgress());
                                                Director::getInstance()->replaceScene(
                                                    BattleScene::createScene(_characterId));
                                            });

@@ -6,6 +6,7 @@
 #include "content/CardDatabase.h"
 #include "content/RunRules.h"
 #include "scene/RunProgress.h"
+#include "scene/RunSave.h"
 #include "scene/SceneRouter.h"
 #include "ui/Art.h"
 #include "ui/CardView.h"
@@ -104,6 +105,7 @@ void RestScene::buildMain() {
 void RestScene::rest() {
     RunProgress& progress = runProgress();
     progress.health = content::healthAfterRest(progress.health, progress.maxHealth);
+    RunSave::save(progress);
     SceneRouter::get().gotoMap();
 }
 
@@ -136,7 +138,7 @@ void RestScene::refreshForge() {
     title->setPosition(P(640.0f, 650.0f));
     _forgeLayer->addChild(title, 1);
 
-    Label* subtitle = Theme::label("选择一张牌永久升级（本局有效）", 15.0f, Theme::TEXT_DIM);
+    Label* subtitle = Theme::label("选择一张牌永久升级（本局有效），卡面显示升级后的效果", 15.0f, Theme::TEXT_DIM);
     subtitle->setPosition(P(640.0f, 608.0f));
     _forgeLayer->addChild(subtitle, 1);
 
@@ -149,7 +151,8 @@ void RestScene::refreshForge() {
         const battle::Card* definition = content::findCard(progress.deck[deckIndex]);
         if (definition == nullptr) continue;
         CardView* view = CardView::create(*definition, deckIndex,
-                                          [this, deckIndex](int) { forge(deckIndex); });
+                                          [this, deckIndex](int) { forge(deckIndex); },
+                                          true);
         view->setScale(0.95f);
         view->setBasePosition(P(640.0f + (k - (visible - 1) * 0.5f) * 176.0f, 350.0f));
         _forgeLayer->addChild(view, 2);
@@ -199,5 +202,6 @@ void RestScene::forge(int deckIndex) {
     RunProgress& progress = runProgress();
     if (deckIndex < 0 || deckIndex >= static_cast<int>(progress.upgraded.size())) return;
     progress.upgraded[deckIndex] = true;
+    RunSave::save(progress);
     SceneRouter::get().gotoMap();
 }

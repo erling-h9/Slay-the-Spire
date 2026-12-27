@@ -64,17 +64,44 @@ inline const CharacterPreset* findCharacterPreset(const std::string& id) {
 
 inline const std::vector<EnemyPreset>& demoEncounter() {
     static const std::vector<EnemyPreset> enemies = {
-        {"biter_first", "art/enemies/centipede.png"},
-        {"biter_second", "art/enemies/centipede.png"}
+        {"brute", "art/enemies/diver.png"},
+        {"wet_conch", "art/enemies/crab.png"},
+        {"big_slime", "art/enemies/big_slime.png"},
+        {"small_slime", "art/enemies/small_slime.png"},
+        {"angler", "art/enemies/angler.png"},
+        {"cultist", "art/enemies/cultist.png"},
+        {"jelly", "art/enemies/jelly.png"},
+        {"plant", "art/enemies/plant.png"},
+        {"squid", "art/enemies/squid.png"},
+        {"whale", "art/enemies/whale.png"}
     };
     return enemies;
 }
 
 inline const std::vector<EnemyPreset>& encounterForBattle(int battleIndex) {
-    // 单怪规则：一场战斗只出现一个敌人，按场次在两种普通敌人之间轮换。
+    // 普通战使用 6 种基础怪物，精英战使用另外 4 种怪物，形象互不混用。
     static const std::vector<std::vector<EnemyPreset>> encounters = {
         {{"brute", "art/enemies/diver.png"}},
-        {{"wet_conch", "art/enemies/crab.png"}}
+        {{"wet_conch", "art/enemies/crab.png"}},
+        {{"big_slime", "art/enemies/big_slime.png"}},
+        {{"small_slime", "art/enemies/small_slime.png"}},
+        {{"angler", "art/enemies/angler.png"}},
+        {{"jelly", "art/enemies/jelly.png"}}
+    };
+    const size_t index = static_cast<size_t>((battleIndex < 0 ? 0 : battleIndex) % encounters.size());
+    return encounters[index];
+}
+
+inline const std::vector<EnemyPreset>& eliteEncounterForBattle(int battleIndex) {
+    // 精英战轮换 6 种怪物：C 的 4 种独立形象 + B 设计的戒律钟僧、鬼祟珊瑚群。
+    // 后两者暂无专属立绘，分别暂借邪教徒/乌贼图，后续补图后只改路径即可。
+    static const std::vector<std::vector<EnemyPreset>> encounters = {
+        {{"cultist", "art/enemies/cultist.png"}},
+        {{"plant", "art/enemies/plant.png"}},
+        {{"squid", "art/enemies/squid.png"}},
+        {{"whale", "art/enemies/whale.png"}},
+        {{"bell_monk", "art/enemies/cultist.png"}},
+        {{"eerie_coral", "art/enemies/squid.png"}}
     };
     const size_t index = static_cast<size_t>((battleIndex < 0 ? 0 : battleIndex) % encounters.size());
     return encounters[index];
@@ -86,12 +113,14 @@ inline std::string enemyPortrait(const std::string& id) {
         {"big_slime", "art/enemies/big_slime.png"},
         {"small_slime", "art/enemies/small_slime.png"},
         {"wet_conch", "art/enemies/crab.png"},
+        {"diver", "art/enemies/diver.png"},
         {"biter_first", "art/enemies/centipede.png"},
         {"biter_second", "art/enemies/centipede.png"},
-        {"centipede", "art/enemies/centipede.png"},
-        {"werewolf", "art/enemies/werewolf.png"},
-        {"diver", "art/enemies/diver.png"},
+        {"bell_monk", "art/enemies/cultist.png"},
+        {"eerie_coral", "art/enemies/squid.png"},
         {"squid", "art/enemies/squid.png"},
+        {"boss_bear", "art/enemies/boss_bear.png"},
+        {"boss_gojo", "art/enemies/boss_gojo.png"},
         {"whale", "art/enemies/whale.png"},
         {"angler", "art/enemies/angler.png"},
         {"cultist", "art/enemies/cultist.png"},

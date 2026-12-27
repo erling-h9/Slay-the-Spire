@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 
 #include "cocos2d.h"
 #include "scene/MapViewData.h"
@@ -39,4 +39,5 @@ private:
     cocos2d::DrawNode* _body = nullptr;
     cocos2d::Sprite* _icon = nullptr;
     cocos2d::Label* _fallback = nullptr;
+    cocos2d::Label* _eliteTag = nullptr;
 };

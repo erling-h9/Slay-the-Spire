@@ -1,4 +1,4 @@
-﻿#include "scene/MapNodeView.h"
+#include "scene/MapNodeView.h"
 
 #include <algorithm>
 
@@ -69,6 +69,14 @@ bool MapNodeView::init(const MapNodeData& data, float radius) {
         addChild(_fallback, 1);
     }
 
+    if (_data.type == MapNodeType::Elite) {
+        _eliteTag = Theme::labelOutline("精英", 12.0f,
+                                        Color4F(1.0f, 0.63f, 0.44f, 1.0f),
+                                        Color4F(0.0f, 0.0f, 0.0f, 0.95f), 2);
+        _eliteTag->setPosition(Vec2(0.0f, -radius - 12.0f));
+        addChild(_eliteTag, 2);
+    }
+
     _glow->runAction(RepeatForever::create(Sequence::create(
         ScaleTo::create(1.2f, 1.16f),
         ScaleTo::create(1.2f, 1.0f),
@@ -104,11 +112,23 @@ void MapNodeView::redraw() {
     }
 
     const bool isBoss = (_data.type == MapNodeType::Boss);
+    const bool isElite = (_data.type == MapNodeType::Elite);
     const bool locked = (_state == State::Locked);
 
     _body->clear();
     _body->drawSolidCircle(Vec2::ZERO, _radius + 4.0f, 0.0f, 40, Color4F(0.0f, 0.0f, 0.0f, 0.35f));
-    _body->drawSolidCircle(Vec2::ZERO, _radius, 0.0f, 40, Color4F(0.075f, 0.062f, 0.050f, 0.98f));
+    _body->drawSolidCircle(Vec2::ZERO, _radius, 0.0f, 40,
+                           isElite ? Color4F(0.12f, 0.055f, 0.045f, 0.98f)
+                                   : Color4F(0.075f, 0.062f, 0.050f, 0.98f));
+
+    if (isElite) {
+        // 精英节点使用红橙色外环 + 红色骷髅，和普通战斗的剑图标明显区分。
+        const float ringAlpha = locked ? 0.32f : 0.95f;
+        _body->drawCircle(Vec2::ZERO, _radius + 8.0f, 0.0f, 48, false,
+                          Color4F(0.94f, 0.34f, 0.21f, ringAlpha));
+        _body->drawCircle(Vec2::ZERO, _radius + 12.0f, 0.0f, 48, false,
+                          Color4F(0.94f, 0.34f, 0.21f, ringAlpha * 0.35f));
+    }
 
     if (_state == State::Visited) {
         // 已走：细实心金环 + 右下角对勾徽章
@@ -145,7 +165,9 @@ void MapNodeView::redraw() {
                                      : (_state == State::Visited ? 0.82f : 1.0f);
     if (_icon != nullptr) {
         _icon->setOpacity(static_cast<GLubyte>(255.0f * iconOpacity));
-        if (locked) {
+        if (isElite) {
+            _icon->setColor(locked ? Color3B(158, 112, 100) : Color3B(255, 158, 126));
+        } else if (locked) {
             _icon->setColor(Color3B(178, 170, 154));
         } else {
             _icon->setColor(Color3B(255, 255, 255));
@@ -157,5 +179,8 @@ void MapNodeView::redraw() {
         _fallback->setColor(Color3B(static_cast<GLubyte>(color.r * 255.0f),
                                     static_cast<GLubyte>(color.g * 255.0f),
                                     static_cast<GLubyte>(color.b * 255.0f)));
+    }
+    if (_eliteTag != nullptr) {
+        _eliteTag->setOpacity(locked ? 165 : 255);
     }
 }

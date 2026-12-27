@@ -6,6 +6,7 @@
 
 #include "scene/MapNodeView.h"
 #include "scene/RunProgress.h"
+#include "scene/RunSave.h"
 #include "scene/SceneRouter.h"
 #include "app/SettingsLayer.h"
 #include "content/RelicDefinition.h"
@@ -38,7 +39,9 @@ const char* relicIconPath(const std::string& id) {
 }
 
 float nodeRadius(MapNodeType type) {
-    return type == MapNodeType::Boss ? 55.0f : 34.0f;
+    if (type == MapNodeType::Boss) return 55.0f;
+    if (type == MapNodeType::Elite) return 38.0f;
+    return 34.0f;
 }
 
 Vec2 shrink(Vec2 from, Vec2 to, float fromRadius, float toRadius) {
@@ -417,6 +420,14 @@ void MapScene::onNodeClicked(int nodeId) {
     RunProgress& progress = runProgress();
     progress.mapVisited.assign(_visited.begin(), _visited.end());
     progress.mapCurrent = _current;
+    progress.pendingBattle = node->type == MapNodeType::Battle ||
+                             node->type == MapNodeType::Elite ||
+                             node->type == MapNodeType::Boss;
+    progress.pendingElite = node->type == MapNodeType::Elite;
+    progress.pendingBoss = node->type == MapNodeType::Boss;
+    if (progress.pendingBattle) {
+        RunSave::save(progress);
+    }
     refreshStates();
     refreshMarker(true);
 

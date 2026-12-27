@@ -6,6 +6,7 @@
 #include "content/CardDatabase.h"
 #include "scene/CharacterPresets.h"
 #include "scene/RunProgress.h"
+#include "scene/RunSave.h"
 #include "scene/SceneRouter.h"
 #include "ui/Art.h"
 #include "ui/Theme.h"
@@ -197,6 +198,7 @@ void CharacterSelectScene::startBattle() {
     }
     const CharacterPreset& preset = characterPresets()[_selected];
     runProgress().reset(preset.id, preset.maxHealth, preset.deck, preset.relics);
+    RunSave::save(runProgress());
     SceneRouter::get().setCharacterId(preset.id);
     SceneRouter::get().gotoMap();
 }
