@@ -1,4 +1,4 @@
-﻿#include "scene/MapViewData.h"
+#include "scene/MapViewData.h"
 
 #include <utility>
 
@@ -18,8 +18,8 @@ const MapNodeData* MapViewData::find(int id) const {
 MapViewData MapViewData::demoChapter1() {
     MapViewData data;
     data.chapterTitle = "第一章 · 高塔底层";
-    data.chapterSubtitle = "沿金色虚线向上攀爬，节点内容在战斗后揭晓";
-    data.startPos = Vec2(640.0f, 88.0f);
+    data.chapterSubtitle = "滚轮上下查看地图；选择路线，沿金色虚线攀向首领";
+    data.startPos = Vec2(640.0f, 80.0f);
     data.startNext = {0, 1};
 
     auto add = [&data](int id, MapNodeType type, float x, float y, std::vector<int> next) {
@@ -31,32 +31,40 @@ MapViewData MapViewData::demoChapter1() {
         data.nodes.push_back(node);
     };
 
-    // 第一层：两场普通战
-    add(0, MapNodeType::Battle, 500.0f, 162.0f, {2, 3});
-    add(1, MapNodeType::Battle, 780.0f, 162.0f, {3, 4});
+    // 多线路并行地图：共 16 个节点，7 层分支后汇合到火焰与首领。
+    // 层宽 2 / 3 / 2 / 2 / 3 / 2 / 1，节点错位摆放，避免排成整齐的两列。
+    // 普通怪 / 精英 / 宝箱 / 火焰穿插出现，避免特殊节点扎堆。
+    // 第 1 层：两条普通战斗路线
+    add(0, MapNodeType::Battle, 470.0f, 150.0f, {2, 3});
+    add(1, MapNodeType::Battle, 760.0f, 185.0f, {3, 4});
 
-    // 第二层：战斗 / 休息 / 战斗
-    add(2, MapNodeType::Battle, 400.0f, 238.0f, {5, 6});
-    add(3, MapNodeType::Rest, 640.0f, 238.0f, {6});
-    add(4, MapNodeType::Battle, 880.0f, 238.0f, {6, 7});
+    // 第 2 层：战斗 / 宝箱 / 战斗
+    add(2, MapNodeType::Battle, 390.0f, 300.0f, {5, 6});
+    add(3, MapNodeType::Treasure, 610.0f, 335.0f, {5, 6});
+    add(4, MapNodeType::Battle, 850.0f, 280.0f, {5, 6});
 
-    // 第三层：精英 / 宝箱 / 战斗
-    add(5, MapNodeType::Elite, 470.0f, 314.0f, {8, 9});
-    add(6, MapNodeType::Treasure, 640.0f, 314.0f, {9});
-    add(7, MapNodeType::Battle, 810.0f, 314.0f, {9, 10});
+    // 第 3 层：火焰 / 战斗
+    add(5, MapNodeType::Rest, 470.0f, 470.0f, {7, 8});
+    add(6, MapNodeType::Battle, 760.0f, 450.0f, {7, 8});
 
-    // 第四层：战斗 / 休息 / 战斗
-    add(8, MapNodeType::Battle, 400.0f, 390.0f, {11, 12});
-    add(9, MapNodeType::Rest, 640.0f, 390.0f, {12});
-    add(10, MapNodeType::Battle, 880.0f, 390.0f, {12, 13});
+    // 第 4 层：精英 / 宝箱
+    add(7, MapNodeType::Elite, 360.0f, 610.0f, {9, 10, 11});
+    add(8, MapNodeType::Treasure, 620.0f, 590.0f, {9, 10, 11});
 
-    // 第五层：战斗 / 宝箱 / 战斗
-    add(11, MapNodeType::Battle, 400.0f, 466.0f, {14});
-    add(12, MapNodeType::Treasure, 640.0f, 466.0f, {14});
-    add(13, MapNodeType::Battle, 880.0f, 466.0f, {14});
+    // 第 5 层：战斗 / 火焰 / 战斗
+    add(9, MapNodeType::Battle, 470.0f, 730.0f, {12, 13});
+    add(10, MapNodeType::Rest, 670.0f, 760.0f, {12, 13});
+    add(11, MapNodeType::Battle, 870.0f, 720.0f, {12, 13});
 
-    // 首领
-    add(14, MapNodeType::Boss, 640.0f, 575.0f, {});
+    // 第 6 层：精英 / 宝箱
+    add(12, MapNodeType::Elite, 420.0f, 890.0f, {14});
+    add(13, MapNodeType::Treasure, 700.0f, 870.0f, {14});
+
+    // 第 7 层：火焰，之后进入最终首领
+    add(14, MapNodeType::Rest, 580.0f, 1020.0f, {15});
+
+    // 最终首领
+    add(15, MapNodeType::Boss, 650.0f, 1170.0f, {});
 
     return data;
 }
@@ -104,7 +112,7 @@ const char* mapNodeDescription(MapNodeType type) {
         case MapNodeType::Treasure:
             return "宝箱：获得遗物或金币";
         case MapNodeType::Boss:
-            return "首领：六火守卫，击败后通关本章";
+            return "首领：本章最终敌人，击败后通关本章";
     }
     return "";
 }

@@ -36,6 +36,8 @@ private:
     void buildRelicTooltip();
     void showRelicTooltip(int index);
     void hideRelicTooltip();
+    void scrollBy(float wheelDelta);
+    void scrollToCurrent();
 
     bool isReachable(int nodeId) const;
     std::vector<int> reachableNodes() const;
@@ -45,6 +47,8 @@ private:
     std::set<int> _visited;
     int _current = -1;
     int _hovered = -1;
+    float _scrollY = 0.0f;
+    float _minScroll = 0.0f;
 
     cocos2d::Node* _mapLayer = nullptr;
     cocos2d::DrawNode* _edges = nullptr;

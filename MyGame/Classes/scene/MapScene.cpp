@@ -64,6 +64,11 @@ bool MapScene::init() {
     }
 
     _map = MapViewData::demoChapter1();
+    float contentTop = 0.0f;
+    for (const MapNodeData& node : _map.nodes) {
+        contentTop = (std::max)(contentTop, node.pos.y + nodeRadius(node.type));
+    }
+    _minScroll = (std::min)(0.0f, (_visible.height - kTopBarHeight) - (contentTop + 40.0f));
 
     RunProgress& progress = runProgress();
     for (int id : progress.mapVisited) _visited.insert(id);
@@ -98,6 +103,7 @@ bool MapScene::init() {
     buildRelicTooltip();
     refreshStates();
     refreshMarker(false);
+    scrollToCurrent();
     setInfoText(_map.chapterSubtitle);
 
     auto touchListener = EventListenerTouchOneByOne::create();
@@ -109,7 +115,8 @@ bool MapScene::init() {
             if (view->state() != MapNodeView::State::Reachable) {
                 continue;
             }
-            if (location.distance(view->getPosition()) <= view->radius() + 12.0f) {
+            const Vec2 center = view->convertToWorldSpace(Vec2::ZERO);
+            if (location.distance(center) <= view->radius() + 12.0f) {
                 onNodeClicked(view->nodeId());
                 break;
             }
@@ -120,6 +127,10 @@ bool MapScene::init() {
     auto mouseListener = EventListenerMouse::create();
     mouseListener->onMouseMove = [this](EventMouse* event) {
         // 3.17 的 getLocation() 会把已经翻转过的 y 再翻一次，这里必须用 getLocationInView()
+        updateHover(event->getLocationInView());
+    };
+    mouseListener->onMouseScroll = [this](EventMouse* event) {
+        scrollBy(event->getScrollY());
         updateHover(event->getLocationInView());
     };
     getEventDispatcher()->addEventListenerWithSceneGraphPriority(mouseListener, this);
@@ -280,7 +291,7 @@ void MapScene::buildBottomBar() {
         }
     }
 
-    Label* hint = Theme::label("选择金色虚线节点前进 · 战斗胜利后返回地图", 12.0f, Theme::TEXT_FAINT);
+    Label* hint = Theme::label("滚轮上下查看地图 · 点击金色虚线节点前进", 12.0f, Theme::TEXT_FAINT);
     hint->setAnchorPoint(Vec2(1.0f, 0.5f));
     hint->setPosition(P(1256.0f, 27.0f));
     addChild(hint, 10);
@@ -350,6 +361,25 @@ void MapScene::buildEdges() {
                      isReachable(nextId));
         }
     }
+}
+
+void MapScene::scrollBy(float wheelDelta) {
+    if (_mapLayer == nullptr) return;
+    // GLFW 向上滚动时 scrollY 为负：向上滚应让地图内容向下移动，露出更高节点。
+    _scrollY = (std::max)(_minScroll, (std::min)(0.0f, _scrollY + wheelDelta * 40.0f));
+    _mapLayer->setPositionY(_scrollY);
+}
+
+void MapScene::scrollToCurrent() {
+    if (_mapLayer == nullptr) return;
+    float targetY = _map.startPos.y;
+    if (_current >= 0) {
+        if (const MapNodeData* node = _map.find(_current)) {
+            targetY = node->pos.y + nodeRadius(node->type) + 30.0f;
+        }
+    }
+    _scrollY = (std::max)(_minScroll, (std::min)(0.0f, 360.0f - targetY));
+    _mapLayer->setPositionY(_scrollY);
 }
 
 void MapScene::refreshMarker(bool animated) {
@@ -493,7 +523,8 @@ void MapScene::updateHover(const Vec2& worldPos) {
 
     int hovered = -1;
     for (MapNodeView* view : _views) {
-        if (worldPos.distance(view->getPosition()) <= view->radius() + 8.0f) {
+        const Vec2 center = view->convertToWorldSpace(Vec2::ZERO);
+        if (worldPos.distance(center) <= view->radius() + 8.0f) {
             hovered = view->nodeId();
             break;
         }
