@@ -50,6 +50,7 @@ battle::EntityDefinition enemyDefinitionFor(const std::string& id) {
     if (id == "biter_second") return content::getBiterSecondDefinition();
     if (id == "bell_monk") return content::getBellMonkDefinition();
     if (id == "eerie_coral") return content::getEerieCoralDefinition();
+    if (id == "fault_robot") return content::getFaultRobotDefinition();
     battle::EntityDefinition fallback;
     fallback.id = id;
     fallback.name = id;

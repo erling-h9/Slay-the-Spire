@@ -23,6 +23,8 @@ struct Combatant {
     int artifact = 0;
     int delayedStrength = 0;
     int delayedBlock = 0;
+    // 故障机器人第三回合附带的临时力量；护盾被打破后移除。
+    int shieldLinkedStrength = 0;
     long long burn = 0;
     long long dust = 0;
     int intangible = 0;

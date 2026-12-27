@@ -611,6 +611,9 @@ for (const auto& definition : enemyDefinitions_) {
             const bool splitting = !actions.empty() &&
                 actions.front().kind == EnemyActionKind::Split;
             if (!splitting) enemies_[i].poison = 0;
+            // 如果护盾撑过了玩家回合，这次临时力量就转为永久力量。
+            // 若护盾已被打破，shieldLinkedStrength 会在玩家伤害结算时清零。
+            enemies_[i].shieldLinkedStrength = 0;
             enemies_[i].block = 0;
 
             // 覆甲：敌方回合开始、清空旧格挡之后获得等同层数的格挡。
@@ -914,8 +917,44 @@ private:
     {
         playerCardsPlayedThisTurn_ = 0;
         enemyDamageTakenThisPlayerTurn_.assign(enemies_.size(), 0);
+
+        // 当前意图中的延迟动作在本回合开始、玩家出牌前生效。
+        // round == 1 时不处理，避免战斗开局提前触发珊瑚/机器人效果。
+        if (turn_.round > 1) {
+            for (std::size_t i = 0; i < enemies_.size(); ++i) {
+                if (enemies_[i].health <= 0 || i >= currentEnemyIntents_.size()) {
+                    continue;
+                }
+                auto& actions = currentEnemyIntents_[i].actions;
+                int linkedStrength = 0;
+                bool gaveLinkedBlock = false;
+                for (const auto& action : actions) {
+                    if (action.kind == EnemyActionKind::DelayBlock) {
+                        enemies_[i].block = cappedAdd(enemies_[i].block, action.amount);
+                        gaveLinkedBlock = action.amount > 0;
+                    } else if (action.kind == EnemyActionKind::DelayApplyStatus &&
+                               action.status == StatusKind::Strength) {
+                        enemies_[i].strength = cappedAdd(
+                            enemies_[i].strength, action.amount);
+                        linkedStrength = action.amount;
+                    }
+                }
+                if (gaveLinkedBlock && linkedStrength > 0) {
+                    enemies_[i].shieldLinkedStrength = linkedStrength;
+                }
+                actions.erase(std::remove_if(actions.begin(), actions.end(),
+                    [](const EnemyAction& action) {
+                        return action.kind == EnemyActionKind::DelayBlock ||
+                            action.kind == EnemyActionKind::DelayApplyStatus;
+                    }), actions.end());
+                syncEnemyIntentFlags(i);
+            }
+        }
+
         for (auto& enemy : enemies_) {
             if (enemy.health <= 0) continue;
+            const int delayedBlock = enemy.delayedBlock;
+            const int delayedStrength = enemy.delayedStrength;
             if (enemy.delayedBlock > 0) {
                 enemy.block = cappedAdd(enemy.block, enemy.delayedBlock);
                 enemy.delayedBlock = 0;
@@ -923,6 +962,9 @@ private:
             if (enemy.delayedStrength > 0) {
                 enemy.strength = cappedAdd(enemy.strength, enemy.delayedStrength);
                 enemy.delayedStrength = 0;
+            }
+            if (delayedBlock > 0 && delayedStrength > 0) {
+                enemy.shieldLinkedStrength = delayedStrength;
             }
         }
     }
@@ -1407,6 +1449,11 @@ private:
                 }
                 target.health = (std::max)(0, target.health - lifeDamage);
                 enemyDamageTakenThisPlayerTurn_[index] += lifeDamage;
+                if (target.block == 0 && target.shieldLinkedStrength > 0) {
+                    target.strength = cappedAdd(
+                        target.strength, -target.shieldLinkedStrength);
+                    target.shieldLinkedStrength = 0;
+                }
                 return;
             }
         }
@@ -1415,6 +1462,11 @@ private:
         if (index < enemyDamageTakenThisPlayerTurn_.size()) {
             enemyDamageTakenThisPlayerTurn_[index] +=
                 (std::max)(0, before - target.health);
+        }
+        if (target.block == 0 && target.shieldLinkedStrength > 0) {
+            target.strength = cappedAdd(
+                target.strength, -target.shieldLinkedStrength);
+            target.shieldLinkedStrength = 0;
         }
     }
 

@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 
 #include "battle/EntityDefinition.h"
 
@@ -551,4 +551,53 @@ inline battle::EntityDefinition getEerieCoralDefinition()
     return enemy;
 }
 
+inline battle::EntityDefinition getFaultRobotDefinition()
+{
+    using namespace battle;
+    EntityDefinition enemy;
+    enemy.id = "fault_robot";
+    enemy.name = "故障机器人";
+    enemy.maxHealth = 60;
+    enemy.initialArtifact = 1;
+
+    EnemyAction attackEight;
+    attackEight.kind = EnemyActionKind::Attack;
+    attackEight.amount = 8;
+
+    EnemyAction charge;
+    charge.kind = EnemyActionKind::Block;
+    charge.amount = 0;
+
+    EnemyAction attackThreeTimes;
+    attackThreeTimes.kind = EnemyActionKind::Attack;
+    attackThreeTimes.amount = 2;
+    attackThreeTimes.hits = 3;
+
+    EnemyAction delayedBlock;
+    delayedBlock.kind = EnemyActionKind::DelayBlock;
+    delayedBlock.amount = 11;
+
+    EnemyAction delayedStrength;
+    delayedStrength.kind = EnemyActionKind::DelayApplyStatus;
+    delayedStrength.status = StatusKind::Strength;
+    delayedStrength.amount = 3;
+
+    EnemyIntentSpec first;
+    first.name = "攻击";
+    first.description = "攻击 8 点。";
+    first.actions = {attackEight};
+
+    EnemyIntentSpec second;
+    second.name = "充能";
+    second.description = "本回合不行动。";
+    second.actions = {charge};
+
+    EnemyIntentSpec third;
+    third.name = "强化连击";
+    third.description = "下回合开始获得 11 点格挡和 3 点力量，然后攻击 2 点 3 次。";
+    third.actions = {delayedBlock, delayedStrength, attackThreeTimes};
+
+    enemy.pattern = {first, second, third};
+    return enemy;
+}
 } // namespace content
