@@ -32,6 +32,11 @@ public:
     bool start();
     bool play(int handIndex, int target = 0);
     bool endTurn();
+    bool chooseMapNode(int nodeId);
+    bool chooseCardReward(int index);
+    bool skipCardReward();
+    bool chooseRelicReward(int index);
+    bool continueRoom();
 
 private:
     struct Impl;
