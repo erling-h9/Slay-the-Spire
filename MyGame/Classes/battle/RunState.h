@@ -12,5 +12,7 @@ struct RunState {
     std::vector<std::string> deckCardIds;
     // 下标与永久牌组对应；旧牌组可以留空。
     std::vector<bool> deckCardUpgraded;
+    int maxEnergy = 3;
+int sukunaFingerCount = 0;
 };
 } // namespace battle

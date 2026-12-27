@@ -321,7 +321,7 @@ inline battle::EntityDefinition getStrangeBirdDefinition()
     third.actions = {strikeAndCurse, expose};
 
     enemy.pattern = {first, second, third};
-
+    enemy.rank = battle::EnemyRank::Elite;
     return enemy;
 }
 
@@ -381,7 +381,7 @@ inline battle::EntityDefinition getSewerClamDefinition()
     enemy.pattern = {first, second, third};
 
     // TODO(等 A 实现覆甲)：初始 9 层覆甲。
-
+    enemy.initialPlatedArmor = 9;
     return enemy;
 }
 

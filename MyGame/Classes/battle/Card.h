@@ -1,5 +1,5 @@
 #pragma once
-
+#include <algorithm>
 #include <string>
 #include <vector>
 
@@ -38,7 +38,11 @@ enum class StatusKind {
     Weak,
     Strength,
     Dexterity,
-    Poison
+    Poison,
+    Burn,
+    Dust,
+    Intangible,
+    PlatedArmor
 };
 
 enum class EffectKind {
@@ -55,7 +59,16 @@ enum class EffectKind {
     DamageWithMantra,
     ExtraTurn,
     QueueDeath,
-    AddPower
+    AddPower,
+    Heal, 
+    LoseHealth, 
+    DetonateDust, 
+    DetonateBurnAndDust,
+    DelayEnergy, 
+    DelayDraw, 
+    BoostNextSlash,
+    ApplyBurn,
+    ApplyDust
 };
 
 enum class EffectCondition {
@@ -64,7 +77,8 @@ enum class EffectCondition {
     TargetIntentNotAttack,
     InStanceCalm,
     InStanceWrath,
-    NotInStanceWrath
+    NotInStanceWrath,
+    TargetHealthAtLeastPercent
 };
 
 enum class RepeatMode {
@@ -90,6 +104,11 @@ struct EffectSpec {
 
     // None 表示沿用整张牌的默认目标。
     CardTarget target = CardTarget::None;
+    bool ignoreBlock = false;
+    bool fixedValue = false;
+    int healthPercent = 0;
+    int xMultiplier = 0;
+    int xOffset = 0;
 };
 
 struct Card {
@@ -121,6 +140,18 @@ struct Card {
     std::vector<EffectSpec> upgradedEffects;
     bool losesEtherealOnUpgrade = false;
     int costReductionOnRetain = 0;
+    std::vector<std::string> tags;
+    bool innate = false;
+    bool upgradedInnate = false;
+    bool isXCost = false;
 };
+inline bool hasTag(const Card& card, const std::string& tag)
+{
+    return std::find(card.tags.begin(), card.tags.end(), tag) != card.tags.end();
+}
 
+inline bool effectiveInnate(const Card& card, bool upgraded)
+{
+    return card.innate || (upgraded && card.upgradedInnate);
+}
 } // namespace battle
