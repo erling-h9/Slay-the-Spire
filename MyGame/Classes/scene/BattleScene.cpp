@@ -35,22 +35,17 @@ float enemyX(int index, int count) {
     return 720.0f + index * 170.0f;
 }
 
-battle::EntityDefinition enemyDefinitionFor(const std::string& id) {    if (id == "brute") {
+battle::EntityDefinition enemyDefinitionFor(const std::string& id) {
+    if (id == "brute") {
         battle::EntityDefinition def = content::getBruteDefinition();
         def.name = "深渊潜水者";
         return def;
     }
     if (id == "wet_conch") return content::getWetConchDefinition();
-    if (id == "angler") return content::getAnglerDefinition();
-    if (id == "cultist") return content::getCultistDefinition();
-    if (id == "jelly") return content::getJellyDefinition();
-    if (id == "plant") return content::getPlantDefinition();
-    if (id == "squid") return content::getSquidDefinition();
-    if (id == "whale") return content::getWhaleDefinition();
-    if (id == "boss_bear") return content::getBearBossDefinition();
-    if (id == "boss_gojo") return content::getGojoBossDefinition();
     if (id == "big_slime") return content::getBigSlimeDefinition();
     if (id == "small_slime") return content::getSmallSlimeDefinition();
+    if (id == "sewer_clam") return content::getSewerClamDefinition();
+    if (id == "strange_bird") return content::getStrangeBirdDefinition();
     if (id == "biter_first") return content::getBiterFirstDefinition();
     if (id == "biter_second") return content::getBiterSecondDefinition();
     if (id == "bell_monk") return content::getBellMonkDefinition();
@@ -188,18 +183,11 @@ bool BattleScene::startModel() {
     }
 
     std::vector<battle::EntityDefinition> enemyDefs;
-    if (progress.pendingBoss) {
-        const std::string bossId = preset->id == "milk_dragon"
-            ? "boss_bear"
-            : "boss_gojo";
-        enemyDefs.push_back(enemyDefinitionFor(bossId));
-    } else {
-        const auto& encounter = progress.pendingElite
-            ? eliteEncounterForBattle(progress.battlesFought)
-            : encounterForBattle(progress.battlesFought);
-        for (const auto& enemy : encounter) {
-            enemyDefs.push_back(enemyDefinitionFor(enemy.id));
-        }
+    const auto& encounter = progress.pendingElite
+        ? eliteEncounterForBattle(progress.battlesFought)
+        : encounterForBattle(progress.battlesFought);
+    for (const auto& enemy : encounter) {
+        enemyDefs.push_back(enemyDefinitionFor(enemy.id));
     }
 
     const unsigned int battleSeed = std::random_device{}();
@@ -820,7 +808,6 @@ void BattleScene::checkResult() {
     if (won) {
         progress.pendingBattle = false;
         progress.pendingElite = false;
-        progress.pendingBoss = false;
         RunSave::save(progress);
     }
 
