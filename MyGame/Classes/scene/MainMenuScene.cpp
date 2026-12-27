@@ -18,12 +18,12 @@ USING_NS_CC;
 namespace {
 
 const float kPanelCenterX = 640.0f;
-const float kPanelCenterY = 268.0f;
-const float kPanelWidth = 440.0f;
-const float kPanelHeight = 392.0f;
+const float kPanelCenterY = 257.0f;
+const float kPanelWidth = 416.0f;
+const float kPanelHeight = 414.0f;
 
-const float kButtonWidth = 380.0f;
-const float kButtonHeight = 46.0f;
+const float kButtonWidth = 356.0f;
+const float kButtonHeight = 44.0f;
 
 }  // namespace
 
@@ -169,8 +169,8 @@ void MainMenuScene::buildMenuPanel() {
     }});
 
     const int count = static_cast<int>(items.size());
-    const float firstY = 430.0f;
-    const float step = count >= 8 ? 48.0f : 54.0f;
+    const float firstY = 432.0f;
+    const float step = count >= 8 ? 47.0f : 54.0f;
 
     for (int i = 0; i < count; ++i) {
         UiButton* button = UiButton::create(items[i].text,
