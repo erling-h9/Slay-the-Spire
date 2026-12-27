@@ -102,6 +102,30 @@ void BattleScene::buildBackground() {
     addChild(shade, -60);
 }
 
+void BattleScene::switchToDomainBackground() {
+    if (_domainActive) return;
+    _domainActive = true;
+
+    Sprite* domain = Art::cover("art/battle/bg_shrine.jpg", _visible);
+    if (domain != nullptr) {
+        domain->setOpacity(0);
+        addChild(domain, -89);
+        domain->runAction(FadeIn::create(0.35f));
+    }
+
+    Label* label = Theme::labelOutline("领域展开 · 伏魔御厨子", 36.0f, Theme::GOLD_LIGHT,
+                                       Color4F(0.0f, 0.0f, 0.0f, 0.92f), 3);
+    label->setPosition(P(640.0f, 360.0f));
+    label->setOpacity(0);
+    label->setScale(1.35f);
+    label->runAction(Sequence::create(
+        FadeIn::create(0.20f),
+        DelayTime::create(1.05f),
+        FadeOut::create(0.45f),
+        RemoveSelf::create(), nullptr));
+    addChild(label, 80);
+}
+
 bool BattleScene::startModel() {
     const CharacterPreset* preset = findCharacterPreset(_characterId);
     if (preset == nullptr) return false;
@@ -451,6 +475,10 @@ void BattleScene::playCard(int handIndex, int targetIndex) {
             _selectedHand = -1;
             appendLog("你打出【" + name + "】");
             refresh();
+
+            if (card->id == "domain_shrine") {
+                switchToDomainBackground();
+            }
 
             if (card->type == battle::CardType::Attack && _playerView != nullptr) {
                 _playerView->playAttackLunge();

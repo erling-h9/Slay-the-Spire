@@ -20,6 +20,7 @@ public:
 
 private:
     void buildBackground();
+    void switchToDomainBackground();
     bool startModel();
     void buildViews();
     void buildHud();
@@ -58,4 +59,5 @@ private:
     int _selectedHand = -1;
     bool _resolving = false;
     bool _resultShown = false;
+    bool _domainActive = false;
 };

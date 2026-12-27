@@ -588,6 +588,21 @@ battle::Card makeTantrum()
     return card;
 }
 
+// 宿傩领域牌：当前先接入背景切换与能力标记；自动打出解/捌等完整效果待 A/B 补齐。
+battle::Card makeDomainShrine()
+{
+    battle::Card card;
+    card.id = "domain_shrine";
+    card.name = "领域·伏魔御厨子";
+    card.cost = 4;
+    card.type = battle::CardType::Power;
+    card.rarity = battle::CardRarity::Rare;
+    card.retain = true;
+    card.effects.push_back(makeEffect(battle::EffectKind::AddPower));
+    card.upgradedRetain = true;
+    return card;
+}
+
 } // namespace
 
 const std::vector<battle::Card>& getAllCards()
@@ -632,7 +647,8 @@ const std::vector<battle::Card>& getAllCards()
         makeDevotion(),
         makeBrilliance(),
         makeLessonLearned(),
-        makeTantrum()
+        makeTantrum(),
+        makeDomainShrine()
     };
 
     return cards;
