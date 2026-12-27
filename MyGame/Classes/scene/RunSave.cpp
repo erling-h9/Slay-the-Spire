@@ -100,6 +100,7 @@ bool RunSave::save(const RunProgress& progress) {
     out << "gold=" << progress.gold << "\n";
     out << "battlesFought=" << progress.battlesFought << "\n";
     out << "pendingBattle=" << (progress.pendingBattle ? 1 : 0) << "\n";
+    out << "pendingBoss=" << (progress.pendingBoss ? 1 : 0) << "\n";
     out << "mapCurrent=" << progress.mapCurrent << "\n";
     out << "mapVisited=" << joinInts(progress.mapVisited) << "\n";
     out << "deck=" << joinStrings(progress.deck) << "\n";
@@ -122,6 +123,7 @@ bool RunSave::load(RunProgress& progress) {
     loaded.gold = toInt(values, "gold", 0);
     loaded.battlesFought = toInt(values, "battlesFought", 0);
     loaded.pendingBattle = toInt(values, "pendingBattle", 0) != 0;
+    loaded.pendingBoss = toInt(values, "pendingBoss", 0) != 0;
     loaded.mapCurrent = toInt(values, "mapCurrent", -1);
     loaded.deck = split(toText(values, "deck"));
     loaded.relics = split(toText(values, "relics"));

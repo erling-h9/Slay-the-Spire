@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <ctime>
 #include <random>
 #include <string>
 
@@ -43,9 +44,9 @@ void BattleFx::slash(Node* layer, const Vec2& pos, float angleDeg,
     node->setOpacity(0);
     node->runAction(Sequence::create(
         DelayTime::create((std::max)(0.0f, delay)),
-        Spawn::create(FadeIn::create(0.04f),
-                      ScaleTo::create(0.16f, scale * 1.22f), nullptr),
-        Spawn::create(ScaleTo::create(0.10f, scale * 1.34f), FadeOut::create(0.20f), nullptr),
+        Spawn::create(FadeIn::create(0.025f),
+                      ScaleTo::create(0.10f, scale * 1.22f), nullptr),
+        Spawn::create(ScaleTo::create(0.06f, scale * 1.34f), FadeOut::create(0.12f), nullptr),
         RemoveSelf::create(), nullptr));
     layer->addChild(node, 60);
 }
@@ -91,6 +92,57 @@ void BattleFx::impact(Node* layer, const Vec2& pos, const Color3B& color) {
         Spawn::create(ScaleTo::create(0.18f, 1.9f), FadeOut::create(0.22f), nullptr),
         RemoveSelf::create(), nullptr));
     layer->addChild(flash, 59);
+}
+
+void BattleFx::blood(Node* layer, const Vec2& pos, int count) {
+    if (layer == nullptr) return;
+
+    Node* root = Node::create();
+    root->setPosition(pos);
+
+    DrawNode* splat = DrawNode::create();
+    Vec2 splash[8] = {Vec2(-27.0f, -9.0f), Vec2(-8.0f, -25.0f),
+                      Vec2(5.0f, -13.0f), Vec2(28.0f, -18.0f),
+                      Vec2(16.0f, 2.0f), Vec2(21.0f, 19.0f),
+                      Vec2(-5.0f, 10.0f), Vec2(-23.0f, 17.0f)};
+    splat->drawSolidPoly(splash, 8, Color4F(0.56f, 0.035f, 0.035f, 0.88f));
+    splat->drawSolidCircle(Vec2::ZERO, 15.0f, 0.0f, 20,
+                           Color4F(0.76f, 0.06f, 0.05f, 0.55f));
+    splat->setScale(0.35f);
+    splat->setOpacity(0);
+    splat->runAction(Sequence::create(
+        Spawn::create(FadeIn::create(0.03f), ScaleTo::create(0.11f, 1.18f), nullptr),
+        Spawn::create(ScaleTo::create(0.08f, 1.35f), FadeOut::create(0.18f), nullptr),
+        RemoveSelf::create(), nullptr));
+    root->addChild(splat, 0);
+
+    std::mt19937 rng(static_cast<unsigned>(std::time(nullptr)) ^ 0x9E3779B9u);
+    std::uniform_real_distribution<float> angleDist(0.0f, 6.2831853f);
+    std::uniform_real_distribution<float> speedDist(34.0f, 112.0f);
+    std::uniform_real_distribution<float> radiusDist(1.8f, 4.4f);
+    const int drops = (std::max)(4, (std::min)(24, count));
+    for (int i = 0; i < drops; ++i) {
+        const float angle = angleDist(rng);
+        const float speed = speedDist(rng);
+        const float radius = radiusDist(rng);
+        DrawNode* drop = DrawNode::create();
+        drop->drawSolidCircle(Vec2::ZERO, radius, 0.0f, 12,
+                              toColor4F(i % 3 == 0 ? Color3B(160, 22, 22)
+                                                   : Color3B(210, 38, 32),
+                                        0.92f));
+        const Vec2 direction(std::cos(angle), std::sin(angle));
+        drop->runAction(Sequence::create(
+            Spawn::create(EaseOut::create(MoveBy::create(0.24f,
+                                                         direction * speed +
+                                                         Vec2(0.0f, -14.0f)), 1.6f),
+                          FadeOut::create(0.28f), nullptr),
+            RemoveSelf::create(), nullptr));
+        root->addChild(drop, 1);
+    }
+
+    root->runAction(Sequence::create(DelayTime::create(0.34f),
+                                     RemoveSelf::create(), nullptr));
+    layer->addChild(root, 62);
 }
 
 void BattleFx::damageNumber(Node* layer, const Vec2& pos, const std::string& text,

@@ -88,6 +88,8 @@ inline std::string enemyPortrait(const std::string& id) {
         {"wet_conch", "art/enemies/crab.png"},
         {"diver", "art/enemies/diver.png"},
         {"squid", "art/enemies/squid.png"},
+        {"boss_bear", "art/enemies/boss_bear.png"},
+        {"boss_gojo", "art/enemies/boss_gojo.png"},
         {"whale", "art/enemies/whale.png"},
         {"angler", "art/enemies/angler.png"},
         {"cultist", "art/enemies/cultist.png"},

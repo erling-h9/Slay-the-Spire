@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 
 #include "battle/EntityDefinition.h"
 
@@ -382,6 +382,137 @@ inline battle::EntityDefinition getSewerClamDefinition()
 
     // TODO(等 A 实现覆甲)：初始 9 层覆甲。
     enemy.initialPlatedArmor = 9;
+    return enemy;
+}
+
+// 奶龙路线的最终首领：熊大。
+inline battle::EntityDefinition getBearBossDefinition()
+{
+    using namespace battle;
+
+    EntityDefinition enemy;
+    enemy.id = "boss_bear";
+    enemy.name = "熊大";
+    enemy.maxHealth = 150;
+
+    EnemyAction heavy;
+    heavy.kind = EnemyActionKind::Attack;
+    heavy.amount = 9;
+    heavy.hits = 1;
+
+    EnemyAction flurry;
+    flurry.kind = EnemyActionKind::Attack;
+    flurry.amount = 3;
+    flurry.hits = 3;
+
+    EnemyAction strengthen;
+    strengthen.kind = EnemyActionKind::ApplyStatus;
+    strengthen.status = StatusKind::Strength;
+    strengthen.amount = 2;
+    strengthen.targetPlayer = false;
+
+    EnemyAction guard;
+    guard.kind = EnemyActionKind::Block;
+    guard.amount = 10;
+
+    EnemyIntentSpec first;
+    first.name = "熊掌重击";
+    first.description = "攻击 9 点。";
+    first.actions = {heavy};
+
+    EnemyIntentSpec second;
+    second.name = "连环拍击";
+    second.description = "攻击 3 点 3 次。";
+    second.actions = {flurry};
+
+    EnemyIntentSpec third;
+    third.name = "怒吼";
+    third.description = "获得 2 点力量，并获得 10 点格挡。";
+    third.actions = {strengthen, guard};
+
+    enemy.pattern = {first, second, third};
+
+    EnemyAction enraged;
+    enraged.kind = EnemyActionKind::Attack;
+    enraged.amount = 5;
+    enraged.hits = 3;
+
+    EnemyIntentSpec finalPhase;
+    finalPhase.name = "暴怒熊掌";
+    finalPhase.description = "攻击 5 点 3 次。";
+    finalPhase.actions = {enraged};
+
+    enemy.phaseTwoHealthPercent = 50;
+    enemy.phaseTwoPattern = {finalPhase};
+    enemy.rank = battle::EnemyRank::Boss;
+    return enemy;
+}
+
+// 宿傩路线的最终首领：五条悟。
+inline battle::EntityDefinition getGojoBossDefinition()
+{
+    using namespace battle;
+
+    EntityDefinition enemy;
+    enemy.id = "boss_gojo";
+    enemy.name = "五条悟";
+    enemy.maxHealth = 160;
+
+    EnemyAction red;
+    red.kind = EnemyActionKind::Attack;
+    red.amount = 10;
+    red.hits = 1;
+
+    EnemyAction blue;
+    blue.kind = EnemyActionKind::Attack;
+    blue.amount = 4;
+    blue.hits = 3;
+
+    EnemyAction purple;
+    purple.kind = EnemyActionKind::Attack;
+    purple.amount = 15;
+    purple.hits = 1;
+
+    EnemyAction weaken;
+    weaken.kind = EnemyActionKind::ApplyStatus;
+    weaken.status = StatusKind::Weak;
+    weaken.amount = 1;
+    weaken.targetPlayer = true;
+
+    EnemyAction guard;
+    guard.kind = EnemyActionKind::Block;
+    guard.amount = 12;
+
+    EnemyIntentSpec first;
+    first.name = "术式反转·赫";
+    first.description = "攻击 10 点。";
+    first.actions = {red};
+
+    EnemyIntentSpec second;
+    second.name = "苍";
+    second.description = "攻击 4 点 3 次。";
+    second.actions = {blue};
+
+    EnemyIntentSpec third;
+    third.name = "虚式·茈";
+    third.description = "攻击 15 点。";
+    third.actions = {purple};
+
+    enemy.pattern = {first, second, third};
+
+    EnemyAction domain;
+    domain.kind = EnemyActionKind::Attack;
+    domain.amount = 6;
+    domain.hits = 3;
+
+    EnemyIntentSpec finalPhase;
+    finalPhase.name = "无量空处";
+    finalPhase.description = "攻击 6 点 3 次，并给予 1 层虚弱。";
+    finalPhase.actions = {domain, weaken, guard};
+
+    enemy.phaseTwoHealthPercent = 50;
+    enemy.phaseTwoPattern = {finalPhase};
+    enemy.rank = battle::EnemyRank::Boss;
     return enemy;
 }
 

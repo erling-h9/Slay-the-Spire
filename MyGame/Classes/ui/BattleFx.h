@@ -11,6 +11,7 @@ public:
                        const cocos2d::Color3B& color, int count = 10, float delay = 0.0f);
     static void impact(cocos2d::Node* layer, const cocos2d::Vec2& pos,
                        const cocos2d::Color3B& color);
+    static void blood(cocos2d::Node* layer, const cocos2d::Vec2& pos, int count = 14);
     static void damageNumber(cocos2d::Node* layer, const cocos2d::Vec2& pos, const std::string& text,
                              const cocos2d::Color3B& color, float fontSize = 30.0f);
     static void shieldPulse(cocos2d::Node* layer, const cocos2d::Vec2& pos,
