@@ -425,6 +425,8 @@ void MapScene::onNodeClicked(int nodeId) {
                              node->type == MapNodeType::Boss;
     progress.pendingElite = node->type == MapNodeType::Elite;
     progress.pendingBoss = node->type == MapNodeType::Boss;
+    // 新节点开始一场全新的战斗；战斗快照由 BattleScene 在真正开战时记录。
+    progress.clearBattleStart();
     if (progress.pendingBattle) {
         RunSave::save(progress);
     }

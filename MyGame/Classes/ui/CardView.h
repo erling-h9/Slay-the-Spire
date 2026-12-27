@@ -19,6 +19,7 @@ public:
     void setActualCost(int cost);
     void setHandIndex(int index) { _handIndex = index; }
     void setBasePosition(const cocos2d::Vec2& position);
+    void setBaseZOrder(int z);
     int handIndex() const { return _handIndex; }
     const std::string& cardId() const { return _card.id; }
 
@@ -36,6 +37,7 @@ private:
     bool _upgraded = false;
     int _faceCost = 0;
     int _handIndex = 0;
+    int _baseZ = 0;
     bool _playable = true;
     bool _selected = false;
     bool _hovered = false;
@@ -46,8 +48,6 @@ private:
     cocos2d::Sprite* _face = nullptr;
     cocos2d::DrawNode* _costOverlay = nullptr;
     cocos2d::Label* _costLabel = nullptr;
-    cocos2d::DrawNode* _upgradePanel = nullptr;
-    cocos2d::Label* _upgradeDesc = nullptr;
     cocos2d::Label* _upgradeBadge = nullptr;
     int _actualCost = -1;
     std::function<void(int)> _onClick;

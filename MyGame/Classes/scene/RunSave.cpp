@@ -103,6 +103,16 @@ bool RunSave::save(const RunProgress& progress) {
     out << "pendingBattle=" << (progress.pendingBattle ? 1 : 0) << "\n";
     out << "pendingElite=" << (progress.pendingElite ? 1 : 0) << "\n";
     out << "pendingBoss=" << (progress.pendingBoss ? 1 : 0) << "\n";
+    out << "hasBattleSnapshot=" << (progress.hasBattleSnapshot ? 1 : 0) << "\n";
+    out << "battleStartMaxHealth=" << progress.battleStartMaxHealth << "\n";
+    out << "battleStartHealth=" << progress.battleStartHealth << "\n";
+    out << "battleStartGold=" << progress.battleStartGold << "\n";
+    out << "battleStartBattlesFought=" << progress.battleStartBattlesFought << "\n";
+    out << "battleStartSukunaFingerCount=" << progress.battleStartSukunaFingerCount << "\n";
+    out << "battleStartDeck=" << joinStrings(progress.battleStartDeck) << "\n";
+    out << "battleStartUpgraded=" << joinBools(progress.battleStartUpgraded) << "\n";
+    out << "battleStartRelics=" << joinStrings(progress.battleStartRelics) << "\n";
+    out << "battleEnemyIds=" << joinStrings(progress.battleEnemyIds) << "\n";
     out << "mapCurrent=" << progress.mapCurrent << "\n";
     out << "mapVisited=" << joinInts(progress.mapVisited) << "\n";
     out << "deck=" << joinStrings(progress.deck) << "\n";
@@ -128,6 +138,15 @@ bool RunSave::load(RunProgress& progress) {
     loaded.pendingBattle = toInt(values, "pendingBattle", 0) != 0;
     loaded.pendingElite = toInt(values, "pendingElite", 0) != 0;
     loaded.pendingBoss = toInt(values, "pendingBoss", 0) != 0;
+    loaded.hasBattleSnapshot = toInt(values, "hasBattleSnapshot", 0) != 0;
+    loaded.battleStartMaxHealth = toInt(values, "battleStartMaxHealth", 0);
+    loaded.battleStartHealth = toInt(values, "battleStartHealth", 0);
+    loaded.battleStartGold = toInt(values, "battleStartGold", 0);
+    loaded.battleStartBattlesFought = toInt(values, "battleStartBattlesFought", 0);
+    loaded.battleStartSukunaFingerCount = toInt(values, "battleStartSukunaFingerCount", 0);
+    loaded.battleStartDeck = split(toText(values, "battleStartDeck"));
+    loaded.battleStartRelics = split(toText(values, "battleStartRelics"));
+    loaded.battleEnemyIds = split(toText(values, "battleEnemyIds"));
     loaded.mapCurrent = toInt(values, "mapCurrent", -1);
     loaded.deck = split(toText(values, "deck"));
     loaded.relics = split(toText(values, "relics"));
@@ -154,6 +173,19 @@ bool RunSave::load(RunProgress& progress) {
     loaded.upgraded.assign(loaded.deck.size(), false);
     for (size_t i = 0; i < upgraded.size() && i < loaded.upgraded.size(); ++i) {
         loaded.upgraded[i] = upgraded[i] == "1";
+    }
+
+    const std::vector<std::string> snapshotUpgraded =
+        split(toText(values, "battleStartUpgraded"));
+    loaded.battleStartUpgraded.assign(loaded.battleStartDeck.size(), false);
+    for (size_t i = 0; i < snapshotUpgraded.size() &&
+                       i < loaded.battleStartUpgraded.size(); ++i) {
+        loaded.battleStartUpgraded[i] = snapshotUpgraded[i] == "1";
+    }
+    if (loaded.hasBattleSnapshot &&
+        (!loaded.pendingBattle || loaded.battleStartHealth <= 0 ||
+         loaded.battleStartDeck.empty() || loaded.battleEnemyIds.empty())) {
+        loaded.clearBattleStart();
     }
 
     if (loaded.characterId.empty() || loaded.deck.empty() ||
