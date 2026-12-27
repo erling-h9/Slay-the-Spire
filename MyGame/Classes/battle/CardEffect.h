@@ -18,12 +18,17 @@ struct Combatant {
     bool intentAttack = true;
     int attackDamage = 5;
 
+    // 覆甲、人工制品，以及宿傩相关状态。
+    int platedArmor = 0;
+    int artifact = 0;
+    int delayedStrength = 0;
+    int delayedBlock = 0;
+    long long burn = 0;
+    long long dust = 0;
+    int intangible = 0;
+
     explicit Combatant(int initialHealth = 0)
         : health(initialHealth) {}
-        int platedArmor = 0;
-        long long burn = 0;
-        long long dust = 0;
-        int intangible = 0;
 };
 
 enum class PlayCardResult {

@@ -64,8 +64,8 @@ inline const CharacterPreset* findCharacterPreset(const std::string& id) {
 
 inline const std::vector<EnemyPreset>& demoEncounter() {
     static const std::vector<EnemyPreset> enemies = {
-        {"brute", "art/enemies/diver.png"},
-        {"big_slime", "art/enemies/big_slime.png"}
+        {"biter_first", "art/enemies/centipede.png"},
+        {"biter_second", "art/enemies/centipede.png"}
     };
     return enemies;
 }
@@ -86,6 +86,10 @@ inline std::string enemyPortrait(const std::string& id) {
         {"big_slime", "art/enemies/big_slime.png"},
         {"small_slime", "art/enemies/small_slime.png"},
         {"wet_conch", "art/enemies/crab.png"},
+        {"biter_first", "art/enemies/centipede.png"},
+        {"biter_second", "art/enemies/centipede.png"},
+        {"centipede", "art/enemies/centipede.png"},
+        {"werewolf", "art/enemies/werewolf.png"},
         {"diver", "art/enemies/diver.png"},
         {"squid", "art/enemies/squid.png"},
         {"whale", "art/enemies/whale.png"},
