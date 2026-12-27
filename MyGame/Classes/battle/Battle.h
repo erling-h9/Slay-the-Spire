@@ -146,6 +146,9 @@ for (const auto& definition : enemyDefinitions_) {
         turn_ = TurnState{};
         turn_.round = 1;
         maxEnergy_ = (std::max)(0, run.maxEnergy);
+        sukunaFingerCount_ = run.sukunaFingerCount;
+        sukunaBattleStartCount_ = sukunaFingerCount_;
+        if (sukunaFingerCount_ >= 10) maxEnergy_ = (std::max)(maxEnergy_, 4);
         turn_.energy = maxEnergy_;
         turn_.phase = BattlePhase::PlayerTurn;
 
@@ -168,6 +171,7 @@ for (const auto& definition : enemyDefinitions_) {
         delayedDrawNextTurn_ = 0;
         playerCardsPlayedThisTurn_ = 0;
         result_ = BattleResult::None;
+        sukunaRewardsProcessed_ = false;
 
         relicIds_ = run.relicIds;
 
@@ -771,6 +775,8 @@ const auto intent = currentEnemyIntents_[i];
         }
 
         run.playerHealth = player_.health;
+        run.maxEnergy = maxEnergy_;
+        run.sukunaFingerCount = sukunaFingerCount_;
         if (run.deckCardIds == permanentDeckIds_) run.deckCardUpgraded = deckUpgraded_;
         return true;
     }
@@ -1099,10 +1105,15 @@ private:
 
                 case content::RelicEffectKind::ApplyStatus:
                     // 当前遗物状态效果只作用于玩家。
-                    applyStatus(
-                        player_,
-                        effect.status,
-                        effect.amount);
+                    if (effect.applyToAllEnemies) {
+                        for (auto& enemy : enemies_) {
+                            if (enemy.health > 0) {
+                                applyStatus(enemy, effect.status, effect.amount);
+                            }
+                        }
+                    } else {
+                        applyStatus(player_, effect.status, effect.amount);
+                    }
                     break;
 
                 case content::RelicEffectKind::Heal:
@@ -1147,7 +1158,7 @@ private:
         return card;
     }
 
-    void upgradeRandomDeckCard()
+    void upgradeRandomDeckCard(bool attackOnly = false)
     {
         std::vector<std::size_t> candidates;
         for (std::size_t i = 0; i < permanentDeckIds_.size(); ++i) {
@@ -1155,7 +1166,8 @@ private:
             const auto* card = content::findCard(permanentDeckIds_[i]);
             if (card && (card->upgradedCost >= 0 || !card->upgradedEffects.empty() ||
                          card->upgradedRetain || card->upgradedEthereal ||
-                         card->losesEtherealOnUpgrade || card->upgradedInnate)) {
+                         card->losesEtherealOnUpgrade || card->upgradedInnate) &&
+                (!attackOnly || card->type == CardType::Attack)) {
                 candidates.push_back(i);
             }
         }
@@ -2124,11 +2136,46 @@ private:
         if (entity.vulnerable > 0) --entity.vulnerable;
     }
 
+    bool hasRelic(const std::string& id) const
+    {
+        return std::find(relicIds_.begin(), relicIds_.end(), id) != relicIds_.end();
+    }
+
+    void applySukunaFingerRewards()
+    {
+        if (sukunaRewardsProcessed_ || !hasRelic("sukuna_finger")) return;
+        sukunaRewardsProcessed_ = true;
+
+        const int oldCount = sukunaFingerCount_;
+        int gained = 0;
+        for (const auto& definition : enemyDefinitions_) {
+            switch (definition.rank) {
+            case EnemyRank::Normal: gained += 1; break;
+            case EnemyRank::Elite: gained += 2; break;
+            case EnemyRank::Boss: gained += 3; break;
+            }
+        }
+        sukunaFingerCount_ = cappedAdd(sukunaFingerCount_, gained);
+
+        const int upgrades = sukunaFingerCount_ / 3 - oldCount / 3;
+        for (int i = 0; i < upgrades; ++i) {
+            upgradeRandomDeckCard(true);
+        }
+        if (sukunaFingerCount_ >= 5) {
+            player_.health = (std::min)(
+                playerDefinition_.maxHealth, player_.health + 3);
+        }
+        if (sukunaFingerCount_ >= 10) {
+            maxEnergy_ = (std::max)(maxEnergy_, 4);
+        }
+    }
+
     void updateResult()
     {
         if (player_.health <= 0) {
             result_ = BattleResult::PlayerLost;
         } else if (livingEnemyCount() == 0) {
+            applySukunaFingerRewards();
             result_ = BattleResult::PlayerWon;
         }
 
@@ -2198,6 +2245,9 @@ private:
     bool resolving_ = false;
     bool extraTurnRequested_ = false;
     int playerCardsPlayedThisTurn_ = 0;
+    int sukunaFingerCount_ = 0;
+    int sukunaBattleStartCount_ = 0;
+    bool sukunaRewardsProcessed_ = false;
 };
 
 } // namespace battle
