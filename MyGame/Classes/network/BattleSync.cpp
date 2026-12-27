@@ -3,8 +3,13 @@
 #include "network/CommandCodec.h"
 #include "network/CoopBattle.h"
 #include "network/NetworkTransport.h"
+#include "content/CardDatabase.h"
+#include "content/RelicDefinition.h"
 
+#include <algorithm>
 #include <chrono>
+#include <cmath>
+#include <random>
 #include <utility>
 
 namespace net {
@@ -13,7 +18,6 @@ using Clock = std::chrono::steady_clock;
 using SocketState = NetworkTransport::State;
 constexpr const char* kHello = R"({"v":1,"type":"hello"})";
 constexpr const char* kHeartbeat = R"({"v":1,"type":"heartbeat"})";
-constexpr unsigned kDemoSeed = 20261220u;
 
 bool reject(std::string& error, const char* reason) {
     error = reason;
@@ -32,6 +36,146 @@ struct BattleSync::Impl {
     int sent = 0;
     int acknowledged = 0;
     Clock::time_point lastSeen, lastHeartbeat;
+
+    void addLog(const std::string& line) {
+        room.log.push_back(line);
+        if (room.log.size() > 12) room.log.erase(room.log.begin());
+    }
+
+    void initializeMap() {
+        room.map.clear();
+        std::mt19937 rng(20261227u);
+        const int counts[] = {3,2,4,3,2,3,4,2,3,4,3,2,3,4,2};
+        const int layerCount = static_cast<int>(sizeof(counts) / sizeof(*counts));
+        std::vector<std::vector<int>> layers(layerCount);
+        for (int layer = 0; layer < layerCount; ++layer) {
+            for (int k = 0; k < counts[layer]; ++k) {
+                MapNodeView node;
+                node.id = static_cast<int>(room.map.size());
+                node.type = 0;
+                node.x = 160 + (k * 980) / (counts[layer] - 1) +
+                    static_cast<int>(rng() % 41) - 20;
+                node.y = 120 + layer * 110 + static_cast<int>(rng() % 21) - 10;
+                room.map.push_back(node);
+                layers[layer].push_back(node.id);
+            }
+        }
+        // 精英整层，休息和宝箱各占若干普通层中的一个节点。
+        for (int layer : {3, 7, 11})
+            for (int id : layers[layer]) room.map[id].type = 1;
+        for (int base = 0; base < layerCount; base += 5) {
+            std::vector<int> candidates;
+            for (int layer = base; layer < (std::min)(base + 5, layerCount); ++layer)
+                if (room.map[layers[layer][0]].type == 0) candidates.push_back(layer);
+            if (candidates.size() >= 2) {
+                room.map[layers[candidates[0]][0]].type = 3;
+                room.map[layers[candidates[1]][0]].type = 2;
+            }
+        }
+        auto addEdge = [this](int from, int to) {
+            auto& next = room.map[static_cast<std::size_t>(from)].next;
+            if (std::find(next.begin(), next.end(), to) == next.end()) next.push_back(to);
+        };
+        for (int layer = 0; layer + 1 < layerCount; ++layer) {
+            for (int from : layers[layer]) {
+                std::vector<int> order = layers[layer + 1];
+                std::sort(order.begin(), order.end(), [this, from](int a, int b) {
+                    return std::abs(room.map[a].x - room.map[from].x) <
+                           std::abs(room.map[b].x - room.map[from].x);
+                });
+                for (int i = 0; i < (std::min)(2, static_cast<int>(order.size())); ++i)
+                    addEdge(from, order[i]);
+            }
+            for (int to : layers[layer + 1]) {
+                bool incoming = false;
+                for (int from : layers[layer])
+                    incoming = incoming || std::find(room.map[from].next.begin(),
+                        room.map[from].next.end(), to) != room.map[from].next.end();
+                if (!incoming) {
+                    int nearest = layers[layer][0];
+                    for (int from : layers[layer])
+                        if (std::abs(room.map[from].x - room.map[to].x) <
+                            std::abs(room.map[nearest].x - room.map[to].x)) nearest = from;
+                    addEdge(nearest, to);
+                }
+            }
+        }
+        MapNodeView boss;
+        boss.id = static_cast<int>(room.map.size()); boss.type = 4;
+        boss.x = 640; boss.y = 1800;
+        room.map.push_back(boss);
+        for (int id : layers.back()) room.map[id].next = {boss.id};
+        room.mapCurrent = -1;
+        room.mapOptions = layers.front();
+        room.rewardNodeType = -1;
+        room.rewardChooser = -1;
+    }
+
+    const MapNodeView* findMapNode(int id) const {
+        for (const auto& node : room.map) if (node.id == id) return &node;
+        return nullptr;
+    }
+
+    void prepareCardRewards() {
+        std::vector<std::string> pool;
+        for (const auto& card : content::getAllCards()) {
+            if (card.rarity == battle::CardRarity::Starter ||
+                card.id == "milk_egg_card" || card.id == "strike" ||
+                card.id == "defend") continue;
+            // 联机双方固定使用奶龙牌池；不能把宿傩专属牌发给联机玩家，
+            // 否则下一场 Battle::start 会因为卡牌归属校验失败。
+            if (!card.characterId.empty() && card.characterId != "milk_dragon") continue;
+            pool.push_back(card.id);
+        }
+        std::mt19937 rng(std::random_device{}());
+        std::shuffle(pool.begin(), pool.end(), rng);
+        for (auto& player : room.players) {
+            player.cardRewards.clear();
+            player.rewardChosen = false;
+            for (std::size_t i = 0; i < 3 && i < pool.size(); ++i)
+                player.cardRewards.push_back(pool[i]);
+            std::shuffle(pool.begin(), pool.end(), rng);
+        }
+        room.relicRewards.clear();
+        room.rewardChooser = -1;
+        room.phase = Phase::CardReward;
+    }
+
+    void prepareRelicRewards() {
+        std::vector<std::string> pool;
+        for (const auto& relic : content::getAllRelics()) {
+            if (!relic.obtainable) continue;
+            // 联机角色统一按 milk_dragon 建战斗，不能发宿傩专属等不兼容遗物。
+            if (!relic.requiredCharacterId.empty() &&
+                relic.requiredCharacterId != "milk_dragon") continue;
+            bool owned = false;
+            for (const auto& player : room.players) {
+                if (std::find(player.relics.begin(), player.relics.end(), relic.id) !=
+                    player.relics.end()) {
+                    owned = true;
+                    break;
+                }
+            }
+            if (!owned) pool.push_back(relic.id);
+        }
+        std::mt19937 rng(std::random_device{}());
+        std::shuffle(pool.begin(), pool.end(), rng);
+        room.relicRewards.assign(pool.begin(), pool.begin() +
+            (std::min<std::size_t>)(2, pool.size()));
+        room.rewardChooser = 0;
+        room.phase = Phase::RelicReward;
+    }
+
+    void finishReward() {
+        for (auto& player : room.players) {
+            player.cardRewards.clear();
+            player.rewardChosen = false;
+        }
+        room.relicRewards.clear();
+        room.rewardChooser = -1;
+        room.rewardNodeType = -1;
+        room.phase = Phase::Map;
+    }
 
     void disconnect(std::string reason) {
         socket.close();
@@ -65,22 +209,83 @@ struct BattleSync::Impl {
                 if (c.value != 0 && c.value != 1) return reject(error, "准备状态无效。");
                 player.ready = c.value == 1;
                 return true;
-            case Action::Start:
+            case Action::Start: {
                 if (actor != 0) return reject(error, "只有房主可以开战。");
                 if (!room.players[0].ready || !room.players[1].ready)
                     return reject(error, "双方准备后才能开始。");
+                initializeMap();
+                // 保留旧版“点击开始后立即进入第一场战斗”的操作习惯；
+                // 第一场结束后再进入同步地图，后续房间由房主选择节点。
+                const MapNodeView* first = findMapNode(room.mapOptions.front());
+                if (!first) return reject(error, "地图初始化失败。");
+                room.mapCurrent = first->id;
+                room.mapOptions = first->next;
+                room.rewardNodeType = first->type;
                 battle = std::make_unique<CoopBattle>();
-                if (!battle->start(room, kDemoSeed))
+                if (!battle->start(room, std::random_device{}()))
                     return reject(error, "开战失败，请核对卡牌和遗物数据。");
                 return true;
+            }
             default: return reject(error, "请先开始战斗。");
             }
         }
+        if (room.phase == Phase::Map && c.action == Action::ChooseMapNode) {
+            if (actor != 0) return reject(error, "只有房主可以选择地图节点。");
+            if (std::find(room.mapOptions.begin(), room.mapOptions.end(), c.value) == room.mapOptions.end())
+                return reject(error, "这个地图节点当前不可进入。");
+            const MapNodeView* node = findMapNode(c.value);
+            if (!node) return reject(error, "找不到地图节点。");
+            room.mapCurrent = node->id;
+            room.mapOptions = node->next;
+            room.rewardNodeType = node->type;
+            if (node->type == 2) {
+                for (auto& player : room.players) player.hp = (std::min)(player.maxHp, player.hp + player.maxHp / 4);
+                addLog("休息处回复了两名队员的生命。");
+                return true;
+            }
+            if (node->type == 3) {
+                prepareRelicRewards();
+                return true;
+            }
+            battle = std::make_unique<CoopBattle>();
+            if (!battle->start(room, std::random_device{}()))
+                return reject(error, "开战失败，请核对卡牌和遗物数据。");
+            return true;
+        }
+        if (room.phase == Phase::CardReward &&
+            (c.action == Action::ChooseCardReward || c.action == Action::SkipCardReward)) {
+            if (actor < 0 || actor > 1 || room.players[actor].rewardChosen)
+                return reject(error, "你已经选择过本次奖励。");
+            auto& rewards = room.players[actor].cardRewards;
+            if (c.action == Action::ChooseCardReward) {
+                if (c.value < 0 || static_cast<std::size_t>(c.value) >= rewards.size())
+                    return reject(error, "卡牌奖励编号无效。");
+                room.players[actor].deck.push_back(rewards[static_cast<std::size_t>(c.value)]);
+            }
+            room.players[actor].rewardChosen = true;
+            if (room.players[0].rewardChosen && room.players[1].rewardChosen) finishReward();
+            return true;
+        }
+        if (room.phase == Phase::RelicReward && c.action == Action::ChooseRelicReward) {
+            if (c.value < 0 || static_cast<std::size_t>(c.value) >= room.relicRewards.size())
+                return reject(error, "遗物奖励编号无效。");
+            if (room.rewardChooser < 0 || room.rewardChooser > 1 || actor != room.rewardChooser)
+                return reject(error, "现在不是你的遗物选择顺序。");
+            room.players[actor].relics.push_back(room.relicRewards[static_cast<std::size_t>(c.value)]);
+            room.relicRewards.erase(room.relicRewards.begin() + c.value);
+            if (room.rewardChooser == 0 && !room.relicRewards.empty()) room.rewardChooser = 1;
+            else finishReward();
+            return true;
+        }
         if (room.phase != Phase::Fighting || !battle)
-            return reject(error, "本场战斗已经结束。");
-        if (c.action == Action::Play) return battle->play(room, actor, c.value, c.target, error);
-        if (c.action == Action::End) return battle->endTurn(room, actor, error);
-        return reject(error, "进入战斗后不能再修改房间设置。");
+            return reject(error, "当前没有可执行的战斗操作。");
+        bool ok = false;
+        if (c.action == Action::Play) ok = battle->play(room, actor, c.value, c.target, error);
+        else if (c.action == Action::End) ok = battle->endTurn(room, actor, error);
+        else return reject(error, "当前阶段不能执行这个操作。");
+        if (ok && room.phase == Phase::Won && room.rewardNodeType != 4)
+            prepareCardRewards();
+        return ok;
     }
 
     bool publish(const std::string& reason = {}) {
@@ -211,4 +416,9 @@ bool BattleSync::ready(bool value) { return impl_->submit(Action::Ready, value ?
 bool BattleSync::start() { return impl_->submit(Action::Start); }
 bool BattleSync::play(int index, int target) { return impl_->submit(Action::Play, index, target); }
 bool BattleSync::endTurn() { return impl_->submit(Action::End); }
+bool BattleSync::chooseMapNode(int nodeId) { return impl_->submit(Action::ChooseMapNode, nodeId); }
+bool BattleSync::chooseCardReward(int index) { return impl_->submit(Action::ChooseCardReward, index); }
+bool BattleSync::skipCardReward() { return impl_->submit(Action::SkipCardReward); }
+bool BattleSync::chooseRelicReward(int index) { return impl_->submit(Action::ChooseRelicReward, index); }
+bool BattleSync::continueRoom() { return impl_->submit(Action::ContinueRoom); }
 }  // namespace net

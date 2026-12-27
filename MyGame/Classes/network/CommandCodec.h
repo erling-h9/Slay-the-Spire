@@ -4,7 +4,11 @@
 
 namespace net {
 
-enum class Action { Choose, Ready, Start, Play, End };
+enum class Action {
+    Choose, Ready, Start, Play, End,
+    ChooseMapNode, ChooseCardReward, SkipCardReward, ChooseRelicReward,
+    ContinueRoom
+};
 
 // 对端只能提交操作，不允许指定操作者、伤害或结算结果。
 // revision + index 在一个快照内唯一确定一张手牌，包括同名牌。

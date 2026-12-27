@@ -243,7 +243,14 @@ bool CoopBattle::start(RoomState& state, unsigned int seed)
 
     for (std::size_t i = 0; i < battles_.size(); ++i) {
         const int hero = state.players[i].hero;
-        const battle::RunState run = makeRun(hero);
+        battle::RunState run = makeRun(hero);
+        if (!state.players[i].deck.empty()) run.deckCardIds = state.players[i].deck;
+        if (!state.players[i].relics.empty()) run.relicIds = state.players[i].relics;
+        if (state.players[i].maxHp > 0) {
+            run.maxHealth = state.players[i].maxHp;
+            run.playerHealth = (state.players[i].hp > 0)
+                ? state.players[i].hp : run.maxHealth;
+        }
         const unsigned int playerSeed =
             seed + static_cast<unsigned int>(i) * 0x9e3779b9u;
         if (!battles_[i]->start(run, {boss}, playerSeed)) {
@@ -251,6 +258,8 @@ bool CoopBattle::start(RoomState& state, unsigned int seed)
             battles_[1].reset();
             return false;
         }
+        state.players[i].deck = run.deckCardIds;
+        state.players[i].relics = run.relicIds;
     }
 
     started_ = true;
@@ -512,6 +521,15 @@ void CoopBattle::refresh(RoomState& state) const
             game.getCardPile().getDrawPile().size());
         view.discard = static_cast<int>(
             game.getCardPile().getDiscardPile().size());
+        battle::RunState run = makeRun(view.hero);
+        // 保留房间里的当前牌组与遗物；writeBackToRun 在战斗结束后会把
+        // 生命、升级标记和跨战斗计数写回这份 run，不能在 refresh 时用
+        // makeRun 的初始牌组覆盖掉玩家已经获得的奖励。
+        if (!view.deck.empty()) run.deckCardIds = view.deck;
+        if (!view.relics.empty()) run.relicIds = view.relics;
+        game.writeBackToRun(run);
+        view.deck = run.deckCardIds;
+        view.relics = run.relicIds;
 
         std::ostringstream status;
         status << (view.hero == 0

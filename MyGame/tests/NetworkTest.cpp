@@ -181,7 +181,12 @@ TEST_CASE(completeCooperativeVictory) {
         CHECK(state.revision == rev + 1);
     }
     CHECK(exhausted && plays[0] > 0 && plays[1] > 0);
-    CHECK(p.host.state().phase == Phase::Won && p.guest.state().enemyHp == 0);
+    CHECK(p.host.state().phase == Phase::CardReward && p.guest.state().enemyHp == 0);
+    CHECK(p.host.chooseCardReward(0));
+    p.settle();
+    CHECK(p.guest.chooseCardReward(0));
+    p.settle();
+    CHECK(p.host.state().phase == Phase::Map || p.host.state().phase == Phase::CardReward);
     CHECK(!p.host.endTurn());
     std::cout << "Victory in round " << p.host.state().round << ", plays "
               << plays[0] << "/" << plays[1] << ", revision " << p.host.state().revision << "\n";

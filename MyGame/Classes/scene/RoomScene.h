@@ -29,6 +29,8 @@ private:
     void buildBattle();
     void refresh();
     void refreshCards();
+    void refreshMap();
+    void refreshRewards();
     void refreshLinkStatus();
     void showMessage(const std::string& text);
 
@@ -45,11 +47,13 @@ private:
 
     net::BattleSync _sync;
     std::string _ip = "127.0.0.1";
+    std::string _port = "9527";
     std::string _lastMessage;
     int _selectedHero = 0;
     int _lastRevision = -1;
     net::Link _lastLink;
     bool _editingIp = false;
+    bool _editingPort = false;
     bool _sentInitialHero = false;
     bool _lastPending = false;
 
@@ -68,8 +72,10 @@ private:
     cocos2d::Label* _turnLabel = nullptr;
     cocos2d::Label* _playerLabels[2] = {nullptr, nullptr};
     cocos2d::Label* _logLabel = nullptr;
+    cocos2d::Label* _campaignLabel = nullptr;
 
     UiButton* _ipButton = nullptr;
+    UiButton* _portButton = nullptr;
     UiButton* _createButton = nullptr;
     UiButton* _joinButton = nullptr;
     UiButton* _heroButtons[2] = {nullptr, nullptr};
@@ -78,4 +84,5 @@ private:
     UiButton* _leaveButton = nullptr;
     UiButton* _endTurnButton = nullptr;
     std::vector<UiButton*> _cardButtons;
+    std::vector<UiButton*> _campaignButtons;
 };
