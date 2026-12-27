@@ -161,6 +161,7 @@ list(APPEND GAME_SOURCE
      Classes/scene/RestScene.cpp
      Classes/scene/TreasureScene.cpp
      Classes/scene/DeckScene.cpp
+     Classes/scene/CompendiumScene.cpp
      )
 list(APPEND GAME_HEADER
      Classes/ui/Theme.h
@@ -184,6 +185,7 @@ list(APPEND GAME_HEADER
      Classes/scene/RestScene.h
      Classes/scene/TreasureScene.h
      Classes/scene/DeckScene.h
+     Classes/scene/CompendiumScene.h
      Classes/scene/RunProgress.h
      )
 # ---- D: ?????????????????????????????? ----

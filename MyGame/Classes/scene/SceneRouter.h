@@ -16,6 +16,7 @@ public:
     void gotoRest();
     void gotoTreasure();
     void gotoDeck();
+    void gotoCompendium();
     void gotoRoom();
     void notifySceneEntered();
     const std::string& currentCharacterId() const { return _characterId; }

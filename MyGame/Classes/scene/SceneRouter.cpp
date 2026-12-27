@@ -2,6 +2,7 @@
 
 #include "scene/BattleScene.h"
 #include "scene/CharacterSelectScene.h"
+#include "scene/CompendiumScene.h"
 #include "scene/DeckScene.h"
 #include "scene/MainMenuScene.h"
 #include "scene/MapScene.h"
@@ -51,6 +52,10 @@ void SceneRouter::gotoTreasure() {
 
 void SceneRouter::gotoDeck() {
     switchTo(DeckScene::createScene());
+}
+
+void SceneRouter::gotoCompendium() {
+    switchTo(CompendiumScene::createScene());
 }
 
 void SceneRouter::switchTo(Scene* scene) {

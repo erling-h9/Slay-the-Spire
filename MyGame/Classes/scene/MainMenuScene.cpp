@@ -111,7 +111,7 @@ void MainMenuScene::buildMenuPanel() {
         std::function<void()> onClick;
     };
 
-    const MenuItem items[6] = {
+    const MenuItem items[7] = {
    {"开始游戏", UiButton::Style::Primary, []() {
     SceneRouter::get().gotoCharacterSelect();
 }},
@@ -125,6 +125,9 @@ void MainMenuScene::buildMenuPanel() {
             SceneRouter::get().gotoDeck();
         }
     }},
+    {"图鉴", UiButton::Style::Ghost, []() {
+        SceneRouter::get().gotoCompendium();
+    }},
     {"设置", UiButton::Style::Ghost, []() {
         SettingsLayer::open();
     }},
@@ -137,9 +140,9 @@ void MainMenuScene::buildMenuPanel() {
     }}
 };
     const float firstY = 430.0f;
-    const float step = 62.0f;
+    const float step = 54.0f;
 
-    for (int i = 0; i < 6; ++i) {
+    for (int i = 0; i < 7; ++i) {
         UiButton* button = UiButton::create(items[i].text,
                                             Size(kButtonWidth, kButtonHeight),
                                             items[i].style,
@@ -156,8 +159,8 @@ void MainMenuScene::buildMenuPanel() {
 
     // 分隔线：与参考图一致，把"开始 / 联机"和其余功能分开
     DrawNode* divider = DrawNode::create();
-    divider->drawLine(P(kPanelCenterX - 170.0f, 337.0f),
-                      P(kPanelCenterX + 170.0f, 337.0f),
+    divider->drawLine(P(kPanelCenterX - 170.0f, 349.0f),
+                      P(kPanelCenterX + 170.0f, 349.0f),
                       Theme::withAlpha(Theme::GOLD, 0.32f));
     addChild(divider, 10);
 }
