@@ -99,6 +99,7 @@ bool RunSave::save(const RunProgress& progress) {
     out << "health=" << progress.health << "\n";
     out << "gold=" << progress.gold << "\n";
     out << "battlesFought=" << progress.battlesFought << "\n";
+    out << "sukunaFingerCount=" << progress.sukunaFingerCount << "\n";
     out << "pendingBattle=" << (progress.pendingBattle ? 1 : 0) << "\n";
     out << "pendingElite=" << (progress.pendingElite ? 1 : 0) << "\n";
     out << "pendingBoss=" << (progress.pendingBoss ? 1 : 0) << "\n";
@@ -123,6 +124,7 @@ bool RunSave::load(RunProgress& progress) {
     loaded.health = toInt(values, "health", 0);
     loaded.gold = toInt(values, "gold", 0);
     loaded.battlesFought = toInt(values, "battlesFought", 0);
+    loaded.sukunaFingerCount = toInt(values, "sukunaFingerCount", 0);
     loaded.pendingBattle = toInt(values, "pendingBattle", 0) != 0;
     loaded.pendingElite = toInt(values, "pendingElite", 0) != 0;
     loaded.pendingBoss = toInt(values, "pendingBoss", 0) != 0;

@@ -111,7 +111,8 @@ inline std::string enemyPortrait(const std::string& id) {
         {"eerie_coral", "art/enemies/crab.png"},
         {"strange_bird", "art/enemies/diver.png"},
         {"fault_robot", "art/enemies/diver.png"},
-        {"final_boss", "art/enemies/diver.png"},
+        {"boss_bear", "art/enemies/boss_bear.png"},
+        {"boss_gojo", "art/enemies/boss_gojo.png"},
         {"diver", "art/enemies/diver.png"},
         {"crab", "art/enemies/crab.png"}
     };

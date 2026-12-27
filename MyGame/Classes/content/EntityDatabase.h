@@ -601,20 +601,27 @@ inline battle::EntityDefinition getFaultRobotDefinition()
     return enemy;
 }
 
-// 最终首领（两个角色共用）：200 点生命，四回合循环：
+// 最终首领（两个角色机制完全相同，只有 id / 名称 / 贴图不同）：
+//   奶龙 → boss_bear（熊大）；宿傩 → boss_gojo（五条悟）。
+// 200 点生命，四回合循环：
 //   第 1 回合：攻击 12。
 //   第 2 回合：攻击 7 点 2 次。
 //   第 3 回合：蓄力，不行动；下个玩家回合开始时获得 1 层无实体和 2 点力量。
 //   第 4 回合：攻击 10（+2 力量后实际为 12）；
 //             该玩家回合内首领有 1 层无实体，每次受到的伤害降为 1。
 // 延迟效果放在第 4 回合的意图里，由引擎在下个玩家回合开始、玩家出牌前结算。
-inline battle::EntityDefinition getFinalBossDefinition()
+inline battle::EntityDefinition getFinalBossDefinition(const std::string& characterId)
 {
     using namespace battle;
 
     EntityDefinition enemy;
-    enemy.id = "final_boss";
-    enemy.name = "最终首领";
+    if (characterId == "sukuna") {
+        enemy.id = "boss_gojo";
+        enemy.name = "五条悟";
+    } else {
+        enemy.id = "boss_bear";
+        enemy.name = "熊大";
+    }
     enemy.maxHealth = 200;
     enemy.rank = EnemyRank::Boss;
 

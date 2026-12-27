@@ -15,6 +15,8 @@ struct RunProgress {
     std::vector<int> mapVisited;
     int mapCurrent = -1;
     int battlesFought = 0;
+    // 宿傩手指的跨战斗击杀计数（宿傩专属遗物）。
+    int sukunaFingerCount = 0;
     // 已进入战斗节点但尚未结算；继续游戏时直接回到这场战斗。
     bool pendingBattle = false;
     // 当前待结算的是精英战。
@@ -34,6 +36,7 @@ struct RunProgress {
         mapVisited.clear();
         mapCurrent = -1;
         battlesFought = 0;
+        sukunaFingerCount = 0;
         pendingBattle = false;
         pendingElite = false;
         pendingBoss = false;

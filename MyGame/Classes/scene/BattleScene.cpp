@@ -47,7 +47,8 @@ battle::EntityDefinition enemyDefinitionFor(const std::string& id) {
     if (id == "bell_monk") return content::getBellMonkDefinition();
     if (id == "eerie_coral") return content::getEerieCoralDefinition();
     if (id == "fault_robot") return content::getFaultRobotDefinition();
-    if (id == "final_boss") return content::getFinalBossDefinition();
+    if (id == "boss_bear") return content::getFinalBossDefinition("milk_dragon");
+    if (id == "boss_gojo") return content::getFinalBossDefinition("sukuna");
     battle::EntityDefinition fallback;
     fallback.id = id;
     fallback.name = id;
@@ -170,6 +171,7 @@ bool BattleScene::startModel() {
         }
         _run.relicIds = progress.relics;
         _run.gold = progress.gold;
+        _run.sukunaFingerCount = progress.sukunaFingerCount;
     } else {
         progress.reset(preset->id, preset->maxHealth, preset->deck, preset->relics);
         _run.characterId = preset->id;
@@ -178,11 +180,15 @@ bool BattleScene::startModel() {
         _run.deckCardIds = preset->deck;
         _run.deckCardUpgraded.assign(preset->deck.size(), false);
         _run.relicIds = preset->relics;
+        _run.sukunaFingerCount = 0;
     }
 
     std::vector<battle::EntityDefinition> enemyDefs;
     if (progress.pendingBoss) {
-        enemyDefs.push_back(enemyDefinitionFor("final_boss"));
+        const std::string bossId = preset->id == "sukuna"
+            ? "boss_gojo"
+            : "boss_bear";
+        enemyDefs.push_back(enemyDefinitionFor(bossId));
     } else {
         const auto& encounter = progress.pendingElite
             ? eliteEncounterForBattle(progress.battlesFought)
@@ -806,6 +812,7 @@ void BattleScene::checkResult() {
     }
     progress.relics = _run.relicIds;
     progress.gold = _run.gold;
+    progress.sukunaFingerCount = _run.sukunaFingerCount;
     progress.battlesFought += 1;
     if (won) {
         progress.pendingBattle = false;
