@@ -810,10 +810,11 @@ const std::vector<battle::Card>& getAllCards()
         makeDomainShrine()
         };
 
-        // 基础打击/防御为通用牌；其余未显式标注的牌归属奶龙。
+        // 基础打击/防御为通用基础牌，且不能进入战后奖励。
         for (battle::Card& card : list) {
             if (card.id == "strike" || card.id == "defend") {
                 card.characterId.clear();
+                card.rarity = battle::CardRarity::Starter;
             } else if (card.characterId.empty()) {
                 card.characterId = "milk_dragon";
             }

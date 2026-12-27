@@ -8,6 +8,7 @@
 #include "scene/RunProgress.h"
 #include "scene/SceneRouter.h"
 #include "app/SettingsLayer.h"
+#include "content/RelicDefinition.h"
 #include "ui/Art.h"
 #include "ui/Theme.h"
 #include "ui/Toast.h"
@@ -20,6 +21,21 @@ namespace {
 const float kTopBarHeight = 56.0f;
 const float kBottomBarHeight = 54.0f;
 const float kInfoY = 646.0f;
+const float kRelicX = 492.0f;
+const float kRelicSpacing = 28.0f;
+
+const char* relicIconPath(const std::string& id) {
+    if (id == "milk_egg") return "art/relics/milk_egg.png";
+    if (id == "milk_locket") return "art/relics/milk_locket.png";
+    if (id == "letter_opener") return "art/relics/letter_opener.png";
+    if (id == "orichalcum") return "art/relics/orichalcum.png";
+    if (id == "vajra") return "art/relics/vajra.png";
+    if (id == "lantern") return "art/relics/lantern.png";
+    if (id == "sukuna_finger") return "art/relics/sukuna_finger.png";
+    if (id == "test_attack_energy") return "art/relics/vajra.png";
+    if (id == "test_empty_hand_block") return "art/relics/orichalcum.png";
+    return "art/relics/letter_opener.png";
+}
 
 float nodeRadius(MapNodeType type) {
     return type == MapNodeType::Boss ? 55.0f : 34.0f;
@@ -79,6 +95,7 @@ bool MapScene::init() {
     buildMarker();
     buildTopBar();
     buildBottomBar();
+    buildRelicTooltip();
     refreshStates();
     refreshMarker(false);
     setInfoText(_map.chapterSubtitle);
@@ -243,14 +260,25 @@ void MapScene::buildBottomBar() {
     relicCaption->setPosition(P(448.0f, 27.0f));
     addChild(relicCaption, 10);
 
+    _relicIds = progress.relics;
+    const int slotCount = (std::max)(3, static_cast<int>(_relicIds.size()));
     DrawNode* slots = DrawNode::create();
-    for (int i = 0; i < 3; ++i) {
-        const Vec2 center = P(492.0f + i * 26.0f, 27.0f);
+    for (int i = 0; i < slotCount; ++i) {
+        const Vec2 center = P(kRelicX + i * kRelicSpacing, 27.0f);
         slots->drawSolidCircle(center, 11.0f, 0.0f, 24, Theme::withAlpha(Theme::GOLD, 0.25f));
         slots->drawSolidCircle(center, 9.0f, 0.0f, 24, Color4F(0.09f, 0.08f, 0.06f, 1.0f));
         slots->drawLine(Vec2(center.x - 4.0f, center.y), Vec2(center.x + 4.0f, center.y), Theme::TEXT_FAINT);
     }
     addChild(slots, 10);
+
+    for (size_t i = 0; i < _relicIds.size(); ++i) {
+        if (Sprite* icon = Art::sprite(relicIconPath(_relicIds[i]))) {
+            const Size size = icon->getContentSize();
+            icon->setScale(23.0f / (std::max)(1.0f, size.width));
+            icon->setPosition(P(kRelicX + static_cast<float>(i) * kRelicSpacing, 27.0f));
+            addChild(icon, 11);
+        }
+    }
 
     Label* hint = Theme::label("选择金色虚线节点前进 · 战斗胜利后返回地图", 12.0f, Theme::TEXT_FAINT);
     hint->setAnchorPoint(Vec2(1.0f, 0.5f));
@@ -408,7 +436,61 @@ void MapScene::setInfoText(const std::string& text) {
     _info->setString(text);
 }
 
+void MapScene::buildRelicTooltip() {
+    _relicTip = Node::create();
+    _relicTip->setPosition(P(620.0f, 128.0f));
+    addChild(_relicTip, 200);
+
+    Node* panel = Theme::panel(Size(380.0f, 116.0f), 14.0f,
+                               Color4F(0.05f, 0.055f, 0.07f, 0.97f),
+                               Theme::withAlpha(Theme::GOLD, 0.55f), 2.0f);
+    _relicTip->addChild(panel, 0);
+
+    _relicTipName = Theme::label("", 18.0f, Theme::GOLD_LIGHT);
+    _relicTipName->setPosition(Vec2(0.0f, 30.0f));
+    _relicTip->addChild(_relicTipName, 1);
+
+    _relicTipDesc = Theme::label("", 13.0f, Theme::TEXT_MAIN);
+    _relicTipDesc->setWidth(330.0f);
+    _relicTipDesc->setAlignment(TextHAlignment::CENTER);
+    _relicTipDesc->setPosition(Vec2(0.0f, -14.0f));
+    _relicTip->addChild(_relicTipDesc, 1);
+
+    _relicTip->setVisible(false);
+}
+
+void MapScene::showRelicTooltip(int index) {
+    if (_relicTip == nullptr || index < 0 ||
+        index >= static_cast<int>(_relicIds.size())) {
+        hideRelicTooltip();
+        return;
+    }
+    const content::RelicDefinition* relic = content::findRelic(_relicIds[index]);
+    _relicTipName->setString(relic != nullptr ? relic->name : _relicIds[index]);
+    _relicTipDesc->setString(relic != nullptr ? relic->description : "");
+    _relicTip->setVisible(true);
+}
+
+void MapScene::hideRelicTooltip() {
+    if (_relicTip != nullptr) {
+        _relicTip->setVisible(false);
+    }
+}
+
 void MapScene::updateHover(const Vec2& worldPos) {
+    for (size_t i = 0; i < _relicIds.size(); ++i) {
+        const Vec2 center = P(kRelicX + static_cast<float>(i) * kRelicSpacing, 27.0f);
+        if (worldPos.distance(center) <= 14.0f) {
+            showRelicTooltip(static_cast<int>(i));
+            for (MapNodeView* view : _views) {
+                view->setHovered(false);
+            }
+            _hovered = -1;
+            return;
+        }
+    }
+    hideRelicTooltip();
+
     int hovered = -1;
     for (MapNodeView* view : _views) {
         if (worldPos.distance(view->getPosition()) <= view->radius() + 8.0f) {

@@ -636,7 +636,7 @@ void BattleScene::showReward() {
     const std::string& characterId = runProgress().characterId;
     for (const auto& card : content::getAllCards()) {
         if (card.rarity == battle::CardRarity::Starter) continue;
-        if (card.id == "milk_egg_card") continue;
+        if (card.id == "milk_egg_card" || card.id == "strike" || card.id == "defend") continue;
         if (!card.characterId.empty() && card.characterId != characterId) continue;
         pool.push_back(&card);
     }

@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 
 #include <set>
 #include <string>
@@ -33,6 +33,9 @@ private:
     void onNodeClicked(int nodeId);
     void setInfoText(const std::string& text);
     void updateHover(const cocos2d::Vec2& worldPos);
+    void buildRelicTooltip();
+    void showRelicTooltip(int index);
+    void hideRelicTooltip();
 
     bool isReachable(int nodeId) const;
     std::vector<int> reachableNodes() const;
@@ -48,4 +51,9 @@ private:
     cocos2d::Node* _marker = nullptr;
     cocos2d::Label* _info = nullptr;
     cocos2d::Label* _progress = nullptr;
+
+    std::vector<std::string> _relicIds;
+    cocos2d::Node* _relicTip = nullptr;
+    cocos2d::Label* _relicTipName = nullptr;
+    cocos2d::Label* _relicTipDesc = nullptr;
 };
