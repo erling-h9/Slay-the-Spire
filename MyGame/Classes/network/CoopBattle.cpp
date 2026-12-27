@@ -81,7 +81,9 @@ battle::EntityDefinition makeBoss()
 battle::RunState makeRun(int hero)
 {
     battle::RunState run;
-    run.characterId = hero == 0 ? "coop_bulwark" : "coop_spark";
+    // Both co-op decks draw from the milk_dragon card pool. The room's
+    // hero selection determines HP, the starting deck and the passive.
+    run.characterId = "milk_dragon";
     run.maxHealth = hero == 0 ? 76 : 68;
     run.playerHealth = run.maxHealth;
     run.relicIds = {"milk_egg"};
@@ -258,8 +260,8 @@ bool CoopBattle::start(RoomState& state, unsigned int seed)
     state.enemy = boss.name;
     state.enemyMaxHp = boss.maxHealth;
     state.log.clear();
-    applyHeroPassive(0);
-    applyHeroPassive(1);
+    applyHeroPassive(0, state.players[0].hero);
+    applyHeroPassive(1, state.players[1].hero);
     refresh(state);
     appendLog(state, "两名冒险者进入战斗，共同挑战赤纹守卫。");
     appendLog(state, heroName(state.players[0].hero) + "先行动。");
@@ -440,8 +442,8 @@ bool CoopBattle::endTurn(RoomState& state,
         appendLog(state, "赤纹守卫被击败，合作战斗胜利。");
     } else {
         state.active = 0;
-        applyHeroPassive(0);
-        applyHeroPassive(1);
+        applyHeroPassive(0, state.players[0].hero);
+        applyHeroPassive(1, state.players[1].hero);
         appendLog(state, "第 " +
             std::to_string(battles_[0]->getTurnState().round) +
             " 回合开始。");
@@ -469,16 +471,16 @@ void CoopBattle::copyEnemyState(std::size_t source,
     to.updateResult();
 }
 
-void CoopBattle::applyHeroPassive(std::size_t player)
+void CoopBattle::applyHeroPassive(std::size_t player, int hero)
 {
     if (player >= battles_.size() || !battles_[player]) return;
     battle::Battle& game = *battles_[player];
     if (game.isFinished() || game.getPlayer().health <= 0) return;
 
-    if (game.playerDefinition_.id == "coop_bulwark") {
+    if (hero == 0) {
         game.player_.block =
             (std::min)(1000000, game.player_.block + 2);
-    } else if (game.playerDefinition_.id == "coop_spark") {
+    } else if (hero == 1) {
         game.turn_.energy =
             (std::min)(12, game.turn_.energy + 1);
     }
