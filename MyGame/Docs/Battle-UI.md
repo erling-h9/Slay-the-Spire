@@ -164,8 +164,7 @@
 
 ## 十八、v1.4：按 B/A 口径修正怪物轮换（2026-12-27）
 
-- 普通战只轮换 B/A 已定义的普通怪物：小啃兽（`biter_first`+`biter_second`）、大史莱姆（`big_slime`）、潮湿海螺（`wet_conch`）、下水道蚌（`sewer_clam`）、普通小怪（`brute`）。
-- 故障机器人（`fault_robot`）设计见 `Docs/Content-Enemies-A-Needs.md`，尚未写入 `EntityDatabase.h`，实现后再加入轮换。
+- 普通战只轮换 B/A 已定义的普通怪物：小啃兽（`biter_first`+`biter_second`）、故障机器人（`fault_robot`）、大史莱姆（`big_slime`）、潮湿海螺（`wet_conch`）、下水道蚌（`sewer_clam`）、普通小怪（`brute`）。
 - 精英战只从 B 设计的三个精英中轮换：鬼祟珊瑚群（`eerie_coral`）、戒律钟僧（`bell_monk`）、异鸟（`strange_bird`）。
 - 大史莱姆保留二阶段分裂；单怪规则不变（小啃兽成对出现）。
 - 删除 C 侧新增的 `angler`、`cultist`、`jelly`、`plant`、`squid`、`whale` 以及 `boss_bear`、`boss_gojo` 定义与立绘。
@@ -175,3 +174,10 @@
 - 恢复角色初始遗物：奶龙自带 `milk_egg`，宿傩自带 `sukuna_finger`。
 - 读取旧存档时会自动补回对应角色的初始遗物，已经获得的额外遗物不会丢失。
 - 精英层会保存 `pendingElite` 状态，继续游戏后仍进入同一场精英战。
+
+## 二十、v1.6：故障机器人与最终首领（2026-12-27）
+
+- 合并 A 的故障机器人更新：`fault_robot`（60 血、初始 1 层人工制品、充能后延迟获得 11 格挡与 3 力量、破盾移除临时力量），并加入普通战轮换。
+- 新增两个角色共用的最终首领 `final_boss`（200 血，四回合循环）：攻击 12 → 攻击 7×2 → 蓄力（下回合获得 1 层无实体和 2 力量）→ 攻击 10（+2 力量后实际 12；该回合首领有 1 层无实体，每次受伤降为 1）。
+- 进入首领节点时保存 `pendingBoss`，继续游戏会回到同一场首领战。
+- 普通小怪 `brute` 显示名恢复为数据中的“普通小怪”（不再使用 C 侧的“深渊潜水者”）。

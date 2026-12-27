@@ -11,7 +11,7 @@
 
 说明：
 
-- 普通战只轮换 B/A 已定义的普通怪物：小啃兽（`biter_first`+`biter_second`，成对出现）、大史莱姆（`big_slime`）、潮湿海螺（`wet_conch`）、下水道蚌（`sewer_clam`）、普通小怪（`brute`）。
-- 故障机器人（`fault_robot`）设计见 `Docs/Content-Enemies-A-Needs.md`，尚未写入 `EntityDatabase.h`，实现后再加入普通战轮换。
+- 普通战只轮换 B/A 已定义的普通怪物：小啃兽（`biter_first`+`biter_second`，成对出现）、故障机器人（`fault_robot`）、大史莱姆（`big_slime`）、潮湿海螺（`wet_conch`）、下水道蚌（`sewer_clam`）、普通小怪（`brute`）。
+- 最终首领 `final_boss`（两个角色共用，200 生命）暂无专属立绘，暂借 `diver.png`。
 - 精英战从 B 设计的三个精英中轮换：鬼祟珊瑚群（`eerie_coral`）、戒律钟僧（`bell_monk`）、异鸟（`strange_bird`）。
 - 不再保留 C 侧新增的 `angler`、`cultist`、`jelly`、`plant`、`squid`、`whale` 以及 `boss_bear`、`boss_gojo` 怪物定义与图片。

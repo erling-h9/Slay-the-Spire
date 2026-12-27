@@ -36,11 +36,7 @@ float enemyX(int index, int count) {
 }
 
 battle::EntityDefinition enemyDefinitionFor(const std::string& id) {
-    if (id == "brute") {
-        battle::EntityDefinition def = content::getBruteDefinition();
-        def.name = "深渊潜水者";
-        return def;
-    }
+    if (id == "brute") return content::getBruteDefinition();
     if (id == "wet_conch") return content::getWetConchDefinition();
     if (id == "big_slime") return content::getBigSlimeDefinition();
     if (id == "small_slime") return content::getSmallSlimeDefinition();
@@ -51,6 +47,7 @@ battle::EntityDefinition enemyDefinitionFor(const std::string& id) {
     if (id == "bell_monk") return content::getBellMonkDefinition();
     if (id == "eerie_coral") return content::getEerieCoralDefinition();
     if (id == "fault_robot") return content::getFaultRobotDefinition();
+    if (id == "final_boss") return content::getFinalBossDefinition();
     battle::EntityDefinition fallback;
     fallback.id = id;
     fallback.name = id;
@@ -184,11 +181,15 @@ bool BattleScene::startModel() {
     }
 
     std::vector<battle::EntityDefinition> enemyDefs;
-    const auto& encounter = progress.pendingElite
-        ? eliteEncounterForBattle(progress.battlesFought)
-        : encounterForBattle(progress.battlesFought);
-    for (const auto& enemy : encounter) {
-        enemyDefs.push_back(enemyDefinitionFor(enemy.id));
+    if (progress.pendingBoss) {
+        enemyDefs.push_back(enemyDefinitionFor("final_boss"));
+    } else {
+        const auto& encounter = progress.pendingElite
+            ? eliteEncounterForBattle(progress.battlesFought)
+            : encounterForBattle(progress.battlesFought);
+        for (const auto& enemy : encounter) {
+            enemyDefs.push_back(enemyDefinitionFor(enemy.id));
+        }
     }
 
     const unsigned int battleSeed = std::random_device{}();
@@ -809,6 +810,7 @@ void BattleScene::checkResult() {
     if (won) {
         progress.pendingBattle = false;
         progress.pendingElite = false;
+        progress.pendingBoss = false;
         RunSave::save(progress);
     }
 

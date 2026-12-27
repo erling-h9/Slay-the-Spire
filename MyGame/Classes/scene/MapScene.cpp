@@ -424,6 +424,7 @@ void MapScene::onNodeClicked(int nodeId) {
                              node->type == MapNodeType::Elite ||
                              node->type == MapNodeType::Boss;
     progress.pendingElite = node->type == MapNodeType::Elite;
+    progress.pendingBoss = node->type == MapNodeType::Boss;
     if (progress.pendingBattle) {
         RunSave::save(progress);
     }

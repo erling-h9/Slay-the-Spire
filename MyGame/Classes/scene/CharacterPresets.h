@@ -72,11 +72,11 @@ inline const std::vector<EnemyPreset>& demoEncounter() {
 
 inline const std::vector<EnemyPreset>& encounterForBattle(int battleIndex) {
     // 普通战只轮换 B/A 已定义的普通怪物：
-    // 小啃兽（成对出现）、史莱姆、潮湿海螺、下水道蚌、普通小怪。
-    // 故障机器人（fault_robot）设计已定但尚未写入 EntityDatabase，待实现后加入。
+    // 小啃兽（成对出现）、故障机器人、史莱姆、潮湿海螺、下水道蚌、普通小怪。
     static const std::vector<std::vector<EnemyPreset>> encounters = {
         {{"biter_first", "art/enemies/diver.png"},
          {"biter_second", "art/enemies/diver.png"}},
+        {{"fault_robot", "art/enemies/diver.png"}},
         {{"big_slime", "art/enemies/big_slime.png"}},
         {{"wet_conch", "art/enemies/crab.png"}},
         {{"sewer_clam", "art/enemies/crab.png"}},
@@ -110,6 +110,8 @@ inline std::string enemyPortrait(const std::string& id) {
         {"bell_monk", "art/enemies/diver.png"},
         {"eerie_coral", "art/enemies/crab.png"},
         {"strange_bird", "art/enemies/diver.png"},
+        {"fault_robot", "art/enemies/diver.png"},
+        {"final_boss", "art/enemies/diver.png"},
         {"diver", "art/enemies/diver.png"},
         {"crab", "art/enemies/crab.png"}
     };

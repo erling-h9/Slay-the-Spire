@@ -132,6 +132,8 @@ for (const auto& definition : enemyDefinitions_) {
     enemy.platedArmor = (std::max)(0, definition.initialPlatedArmor);
     enemy.artifact = (std::max)(0, definition.initialArtifact);
     enemy.delayedStrength = 0;
+    enemy.delayedBlock = 0;
+    enemy.delayedIntangible = 0;
 }
 
         enemyPatternPositions_.assign(enemies_.size(), 0);
@@ -671,6 +673,9 @@ const auto intent = currentEnemyIntents_[i];
                     case EnemyActionKind::DelayApplyStatus:
                     if (action.status == StatusKind::Strength) {
                         enemy.delayedStrength = cappedAdd(enemy.delayedStrength, amount);
+                    } else if (action.status == StatusKind::Intangible) {
+                        enemy.delayedIntangible = cappedAdd(
+                            enemy.delayedIntangible, amount);
                     }
                     break;
                 case EnemyActionKind::DelayBlock:
@@ -706,10 +711,14 @@ const auto intent = currentEnemyIntents_[i];
 
         player_.block = 0;
 
-        // 敌方回合结束：覆甲减一；无实体减一并让玩家获得一点力量。
+        // 敌方回合结束：覆甲减一；玩家无实体减一并让玩家获得一点力量；
+        // 敌方无实体只持续到本次敌方回合结束（例如最终首领第 4 回合）。
         for (auto& enemy : enemies_) {
             if (enemy.health > 0 && enemy.platedArmor > 0) {
                 --enemy.platedArmor;
+            }
+            if (enemy.health > 0 && enemy.intangible > 0) {
+                --enemy.intangible;
             }
         }
         if (player_.intangible > 0) {
@@ -937,6 +946,10 @@ private:
                         enemies_[i].strength = cappedAdd(
                             enemies_[i].strength, action.amount);
                         linkedStrength = action.amount;
+                    } else if (action.kind == EnemyActionKind::DelayApplyStatus &&
+                               action.status == StatusKind::Intangible) {
+                        enemies_[i].intangible = cappedAdd(
+                            enemies_[i].intangible, action.amount);
                     }
                 }
                 if (gaveLinkedBlock && linkedStrength > 0) {
@@ -962,6 +975,11 @@ private:
             if (enemy.delayedStrength > 0) {
                 enemy.strength = cappedAdd(enemy.strength, enemy.delayedStrength);
                 enemy.delayedStrength = 0;
+            }
+            if (enemy.delayedIntangible > 0) {
+                enemy.intangible = cappedAdd(
+                    enemy.intangible, enemy.delayedIntangible);
+                enemy.delayedIntangible = 0;
             }
             if (delayedBlock > 0 && delayedStrength > 0) {
                 enemy.shieldLinkedStrength = delayedStrength;

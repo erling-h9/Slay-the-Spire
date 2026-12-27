@@ -423,7 +423,7 @@ inline battle::EntityDefinition getBiterSecondDefinition()
 
 // 戒律钟僧（精英，id 暂定 bell_monk）：
 // 80 点生命。
-// 被动（待 A 实现）：每个玩家回合内，玩家每打出第 3 张牌（第 6、9…张同理），
+// 被动：每个玩家回合内，玩家每打出第 3 张牌（第 6、9…张同理），
 //   对玩家造成 3 点可被格挡的伤害；回合结束重新计数。
 // 意图三回合循环：
 //   第 1 回合：攻击 8。
@@ -483,7 +483,7 @@ inline battle::EntityDefinition getBellMonkDefinition()
 
 // 鬼祟珊瑚群（精英，id 暂定 eerie_coral）：
 // 75 点生命。
-// 被动（待 A 实现）：每个回合内最多受到 20 点伤害。
+// 被动：每个回合内最多受到 20 点伤害。
 // 意图四回合循环：
 //   第 1 回合：不攻击，下回合开始时获得 10 点防御。
 //   第 2 回合：攻击 10。
@@ -598,6 +598,76 @@ inline battle::EntityDefinition getFaultRobotDefinition()
     third.actions = {delayedBlock, delayedStrength, attackThreeTimes};
 
     enemy.pattern = {first, second, third};
+    return enemy;
+}
+
+// 最终首领（两个角色共用）：200 点生命，四回合循环：
+//   第 1 回合：攻击 12。
+//   第 2 回合：攻击 7 点 2 次。
+//   第 3 回合：蓄力，不行动；下个玩家回合开始时获得 1 层无实体和 2 点力量。
+//   第 4 回合：攻击 10（+2 力量后实际为 12）；
+//             该玩家回合内首领有 1 层无实体，每次受到的伤害降为 1。
+// 延迟效果放在第 4 回合的意图里，由引擎在下个玩家回合开始、玩家出牌前结算。
+inline battle::EntityDefinition getFinalBossDefinition()
+{
+    using namespace battle;
+
+    EntityDefinition enemy;
+    enemy.id = "final_boss";
+    enemy.name = "最终首领";
+    enemy.maxHealth = 200;
+    enemy.rank = EnemyRank::Boss;
+
+    EnemyAction strikeTwelve;
+    strikeTwelve.kind = EnemyActionKind::Attack;
+    strikeTwelve.amount = 12;
+    strikeTwelve.hits = 1;
+
+    EnemyAction doubleStrike;
+    doubleStrike.kind = EnemyActionKind::Attack;
+    doubleStrike.amount = 7;
+    doubleStrike.hits = 2;
+
+    EnemyAction charge;
+    charge.kind = EnemyActionKind::Block;
+    charge.amount = 0;
+
+    EnemyAction delayedIntangible;
+    delayedIntangible.kind = EnemyActionKind::DelayApplyStatus;
+    delayedIntangible.status = StatusKind::Intangible;
+    delayedIntangible.amount = 1;
+
+    EnemyAction delayedStrength;
+    delayedStrength.kind = EnemyActionKind::DelayApplyStatus;
+    delayedStrength.status = StatusKind::Strength;
+    delayedStrength.amount = 2;
+
+    EnemyAction finalStrike;
+    finalStrike.kind = EnemyActionKind::Attack;
+    finalStrike.amount = 10;
+    finalStrike.hits = 1;
+
+    EnemyIntentSpec first;
+    first.name = "重击";
+    first.description = "攻击 12 点。";
+    first.actions = {strikeTwelve};
+
+    EnemyIntentSpec second;
+    second.name = "连击";
+    second.description = "攻击 7 点 2 次。";
+    second.actions = {doubleStrike};
+
+    EnemyIntentSpec third;
+    third.name = "蓄力";
+    third.description = "本回合不行动；下回合获得 1 层无实体和 2 点力量。";
+    third.actions = {charge};
+
+    EnemyIntentSpec fourth;
+    fourth.name = "终结打击";
+    fourth.description = "攻击 10 点。本回合获得 1 层无实体和 2 点力量（实际伤害 12）。";
+    fourth.actions = {delayedIntangible, delayedStrength, finalStrike};
+
+    enemy.pattern = {first, second, third, fourth};
     return enemy;
 }
 } // namespace content
