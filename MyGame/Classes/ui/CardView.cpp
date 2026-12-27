@@ -37,6 +37,7 @@ bool CardView::init(const battle::Card& card, int handIndex,
     _upgraded = upgraded;
     _faceCost = card.cost;
     _handIndex = handIndex;
+    _baseZ = handIndex;
     _onClick = onClick;
     setContentSize(kCardSize);
 
@@ -138,9 +139,9 @@ void CardView::setSelected(bool selected) {
     _selected = selected;
     redraw();
     if (_selected) {
-        setLocalZOrder(150);
+        setLocalZOrder(_baseZ + 150);
     } else {
-        setLocalZOrder(_handIndex);
+        setLocalZOrder(_baseZ);
     }
     setPosition(_basePosition + Vec2(0.0f, (_selected ? 22.0f : 0.0f) + (_hovered ? 16.0f : 0.0f)));
 }
@@ -150,11 +151,16 @@ void CardView::setBasePosition(const Vec2& position) {
     setPosition(position + Vec2(0.0f, (_selected ? 22.0f : 0.0f) + (_hovered ? 16.0f : 0.0f)));
 }
 
+void CardView::setBaseZOrder(int z) {
+    _baseZ = z;
+    setLocalZOrder(z);
+}
+
 void CardView::setHovered(bool hovered) {
     if (_hovered == hovered) return;
     _hovered = hovered;
     setScale(hovered ? 1.08f : 1.0f);
-    if (!_selected) setLocalZOrder(hovered ? 160 : _handIndex);
+    if (!_selected) setLocalZOrder(hovered ? _baseZ + 160 : _baseZ);
     setPosition(_basePosition + Vec2(0.0f, (_selected ? 22.0f : 0.0f) + (hovered ? 16.0f : 0.0f)));
 }
 

@@ -880,7 +880,8 @@ void BattleScene::showReward() {
                                           });
         view->setScale(1.15f);
         view->setBasePosition(P(360.0f + i * 280.0f, 380.0f));
-        addChild(view, 504);
+        view->setBaseZOrder(504 + i);
+        addChild(view, 504 + i);
     }
 
     UiButton* skip = UiButton::create("跳过奖励", Size(180.0f, 48.0f), UiButton::Style::Ghost,
