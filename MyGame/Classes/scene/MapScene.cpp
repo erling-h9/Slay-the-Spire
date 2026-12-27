@@ -199,7 +199,8 @@ void MapScene::buildTopBar() {
     title->setPosition(P(640.0f, top - 26.0f));
     addChild(title, 10);
 
-    _progress = Theme::label("已走 0 / " + std::to_string(_map.nodes.size()), 12.0f, Theme::TEXT_DIM);
+    const int routeLength = _map.routeLength > 0 ? _map.routeLength : static_cast<int>(_map.nodes.size());
+    _progress = Theme::label("已走 0 / " + std::to_string(routeLength), 12.0f, Theme::TEXT_DIM);
     _progress->setAnchorPoint(Vec2(0.0f, 0.5f));
     _progress->setPosition(P(146.0f, top - 28.0f));
     addChild(_progress, 10);
@@ -311,8 +312,9 @@ void MapScene::refreshStates() {
     }
 
     if (_progress != nullptr) {
+        const int routeLength = _map.routeLength > 0 ? _map.routeLength : static_cast<int>(_map.nodes.size());
         _progress->setString("已走 " + std::to_string(_visited.size()) + " / " +
-                             std::to_string(_map.nodes.size()));
+                             std::to_string(routeLength));
     }
 
     buildEdges();
@@ -366,7 +368,7 @@ void MapScene::buildEdges() {
 void MapScene::scrollBy(float wheelDelta) {
     if (_mapLayer == nullptr) return;
     // GLFW 向上滚动时 scrollY 为负：向上滚应让地图内容向下移动，露出更高节点。
-    _scrollY = (std::max)(_minScroll, (std::min)(0.0f, _scrollY + wheelDelta * 40.0f));
+    _scrollY = (std::max)(_minScroll, (std::min)(0.0f, _scrollY + wheelDelta * 70.0f));
     _mapLayer->setPositionY(_scrollY);
 }
 

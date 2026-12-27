@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 
 #include <string>
 #include <vector>
@@ -31,6 +31,7 @@ struct MapViewData {
     cocos2d::Vec2 startPos;
     std::vector<int> startNext;
     std::vector<MapNodeData> nodes;
+    int routeLength = 0;                   // 起点到首领经过的节点数（含首领）
 
     const MapNodeData* find(int id) const;
     static MapViewData demoChapter1();
