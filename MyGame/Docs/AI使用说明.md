@@ -21,3 +21,6 @@
 - 如何重现胜负、断线和非法出牌，怎样从实测记录区分同机与异机测试。
 
 原工程的其他作者、素材来源与授权依据以团队记录为准。此次未代组员提交 Git 记录、上传仓库或提交课程平台。
+
+
+此次由 Codex 辅助排查与修复联机开战兼容性，修改 CoopBattle.cpp、CoopBattle.h、CoopBattleTest.cpp，整合 EntityDatabase.h 与 CharacterPresets.h 的分支冲突并核验。双机实测需另行记录。
