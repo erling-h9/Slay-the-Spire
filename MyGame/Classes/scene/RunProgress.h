@@ -23,6 +23,18 @@ struct RunProgress {
     bool pendingElite = false;
     // 当前待结算的是最终首领战。
     bool pendingBoss = false;
+    // 战斗开始时的快照：失败重试或中途退出后再进入，都恢复到这场战斗开始前的状态。
+    bool hasBattleSnapshot = false;
+    int battleStartMaxHealth = 0;
+    int battleStartHealth = 0;
+    int battleStartGold = 0;
+    int battleStartBattlesFought = 0;
+    int battleStartSukunaFingerCount = 0;
+    std::vector<std::string> battleStartDeck;
+    std::vector<bool> battleStartUpgraded;
+    std::vector<std::string> battleStartRelics;
+    // 这场战斗已经抽到的敌人 id；重试时不再重新随机。
+    std::vector<std::string> battleEnemyIds;
 
     void reset(const std::string& id, int hp, const std::vector<std::string>& startingDeck,
                const std::vector<std::string>& startingRelics) {
@@ -40,6 +52,45 @@ struct RunProgress {
         pendingBattle = false;
         pendingElite = false;
         pendingBoss = false;
+        clearBattleStart();
+    }
+
+    void captureBattleStart(const std::vector<std::string>& enemyIds) {
+        hasBattleSnapshot = true;
+        battleStartMaxHealth = maxHealth;
+        battleStartHealth = health;
+        battleStartGold = gold;
+        battleStartBattlesFought = battlesFought;
+        battleStartSukunaFingerCount = sukunaFingerCount;
+        battleStartDeck = deck;
+        battleStartUpgraded = upgraded;
+        battleStartRelics = relics;
+        battleEnemyIds = enemyIds;
+    }
+
+    void restoreBattleStart() {
+        if (!hasBattleSnapshot) return;
+        maxHealth = battleStartMaxHealth;
+        health = battleStartHealth;
+        gold = battleStartGold;
+        battlesFought = battleStartBattlesFought;
+        sukunaFingerCount = battleStartSukunaFingerCount;
+        deck = battleStartDeck;
+        upgraded = battleStartUpgraded;
+        relics = battleStartRelics;
+    }
+
+    void clearBattleStart() {
+        hasBattleSnapshot = false;
+        battleStartMaxHealth = 0;
+        battleStartHealth = 0;
+        battleStartGold = 0;
+        battleStartBattlesFought = 0;
+        battleStartSukunaFingerCount = 0;
+        battleStartDeck.clear();
+        battleStartUpgraded.clear();
+        battleStartRelics.clear();
+        battleEnemyIds.clear();
     }
 };
 

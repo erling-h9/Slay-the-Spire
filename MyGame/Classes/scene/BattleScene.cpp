@@ -159,6 +159,10 @@ bool BattleScene::startModel() {
     const CharacterPreset* preset = findCharacterPreset(_characterId);
     if (preset == nullptr) return false;
     RunProgress& progress = runProgress();
+    const bool restoringBattle = progress.hasBattleSnapshot && progress.pendingBattle;
+    if (restoringBattle) {
+        progress.restoreBattleStart();
+    }
 
     if (progress.characterId == preset->id && !progress.deck.empty()) {
         _run.characterId = preset->id;
@@ -183,19 +187,28 @@ bool BattleScene::startModel() {
         _run.sukunaFingerCount = 0;
     }
 
-    std::vector<battle::EntityDefinition> enemyDefs;
-    if (progress.pendingBoss) {
-        const std::string bossId = preset->id == "sukuna"
-            ? "boss_gojo"
-            : "boss_bear";
-        enemyDefs.push_back(enemyDefinitionFor(bossId));
+    std::vector<std::string> enemyIds;
+    if (restoringBattle) {
+        enemyIds = progress.battleEnemyIds;
     } else {
-        const auto& encounter = progress.pendingElite
-            ? eliteEncounterForBattle(progress.battlesFought)
-            : encounterForBattle(progress.battlesFought);
-        for (const auto& enemy : encounter) {
-            enemyDefs.push_back(enemyDefinitionFor(enemy.id));
+        if (progress.pendingBoss) {
+            enemyIds.push_back(preset->id == "sukuna" ? "boss_gojo" : "boss_bear");
+        } else {
+            const auto& encounter = progress.pendingElite
+                ? eliteEncounterForBattle(progress.battlesFought)
+                : encounterForBattle(progress.battlesFought);
+            for (const auto& enemy : encounter) {
+                enemyIds.push_back(enemy.id);
+            }
         }
+        // 记录这场战斗开始时的完整状态与敌人，失败重试/退出后继续都从这里恢复。
+        progress.captureBattleStart(enemyIds);
+        RunSave::save(progress);
+    }
+
+    std::vector<battle::EntityDefinition> enemyDefs;
+    for (const std::string& enemyId : enemyIds) {
+        enemyDefs.push_back(enemyDefinitionFor(enemyId));
     }
 
     const unsigned int battleSeed = std::random_device{}();
@@ -818,6 +831,7 @@ void BattleScene::checkResult() {
         progress.pendingBattle = false;
         progress.pendingElite = false;
         progress.pendingBoss = false;
+        progress.clearBattleStart();
         RunSave::save(progress);
     }
 
@@ -926,9 +940,6 @@ void BattleScene::showResult(bool won) {
     } else {
         UiButton* retry = UiButton::create("再试一次", Size(190.0f, 54.0f),
                                            UiButton::Style::Primary, [this]() {
-                                               runProgress().health = runProgress().maxHealth;
-                                               runProgress().pendingBattle = true;
-                                               RunSave::save(runProgress());
                                                Director::getInstance()->replaceScene(
                                                    BattleScene::createScene(_characterId));
                                            });
