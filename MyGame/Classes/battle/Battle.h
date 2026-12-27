@@ -119,15 +119,19 @@ public:
 
         enemies_.clear();
 
-        for (const auto& definition : enemyDefinitions_) {
-            enemies_.emplace_back(definition.maxHealth);
-            enemies_.back().platedArmor =
-                (std::max)(0, definition.initialPlatedArmor);
-        }
+for (const auto& definition : enemyDefinitions_) {
+    enemies_.emplace_back(definition.maxHealth);
+
+    Combatant& enemy = enemies_.back();
+    enemy.platedArmor = (std::max)(0, definition.initialPlatedArmor);
+    enemy.artifact = (std::max)(0, definition.initialArtifact);
+    enemy.delayedStrength = 0;
+}
 
         enemyPatternPositions_.assign(enemies_.size(), 0);
         enemyPhaseTwo_.assign(enemies_.size(), false);
         currentEnemyIntents_.assign(enemies_.size(), EnemyIntentSpec{});
+        enemyDamageTakenThisPlayerTurn_.assign(enemies_.size(), 0);
         for (std::size_t i = 0; i < enemies_.size(); ++i) {
             planEnemyIntent(i, false);
         }
@@ -146,6 +150,7 @@ public:
         powerValues_.clear();
         delayedEnergyNextTurn_ = 0;
         delayedDrawNextTurn_ = 0;
+        playerCardsPlayedThisTurn_ = 0;
         result_ = BattleResult::None;
 
         relicIds_ = run.relicIds;
@@ -434,6 +439,7 @@ public:
         // 卡牌效果、弃牌/消耗处理完成后触发。
         // 失败出牌不会走到这里，也不会增加遗物计数。
         if (player_.health > 0) {
+            triggerEnemyCardPlayPassives();
             triggerRelics(
                 content::RelicTrigger::CardPlayed,
                 &card);
@@ -509,6 +515,7 @@ public:
             ++turn_.round;
             turn_.energy = maxEnergy_;
             turn_.phase = BattlePhase::PlayerTurn;
+            beginPlayerTurnEnemyEffects();
             for (std::size_t i = 0; i < relicCounters_.size(); ++i) {
                 const auto* relic = content::findRelic(relicIds_[i]);
                 if (relic && relic->resetCounterAtPlayerTurnStart) {
@@ -571,8 +578,17 @@ public:
 
         for (std::size_t i = 0; i < enemyCountAtStart; ++i) {
             auto& enemy = enemies_[i];
-            if (enemy.health <= 0) continue;
-            const auto intent = currentEnemyIntents_[i];
+if (enemy.health <= 0) continue;
+
+// 敌人本回合开始：先清掉上回合遗留的格挡。
+enemy.block = 0;
+
+// 覆甲：清空格挡后，获得等同覆甲层数的格挡。
+if (enemy.platedArmor > 0) {
+    enemy.block = cappedAdd(enemy.block, enemy.platedArmor);
+}
+
+const auto intent = currentEnemyIntents_[i];
             for (const auto& action : intent.actions) {
                 int amount = action.amount;
                 if (action.playerBlockThreshold >= 0 &&
@@ -586,6 +602,14 @@ public:
                             enemy, player_, amount, false, true));
                         if (player_.health <= 0) break;
                     }
+                    break;
+                    case EnemyActionKind::DelayApplyStatus:
+                    if (action.status == StatusKind::Strength) {
+                        enemy.delayedStrength = cappedAdd(enemy.delayedStrength, amount);
+                    }
+                    break;
+                case EnemyActionKind::DelayBlock:
+                    enemy.delayedBlock = cappedAdd(enemy.delayedBlock, amount);
                     break;
                 case EnemyActionKind::Block:
                     enemy.block = cappedAdd(enemy.block, amount);
@@ -645,6 +669,7 @@ public:
             ++turn_.round;
             turn_.phase = BattlePhase::PlayerTurn;
             turn_.energy = maxEnergy_;
+            beginPlayerTurnEnemyEffects();
             for (std::size_t i = 0; i < relicCounters_.size(); ++i) {
                 const auto* relic = content::findRelic(relicIds_[i]);
                 if (relic && relic->resetCounterAtPlayerTurnStart) {
@@ -695,7 +720,9 @@ private:
                     switch (action.kind) {
                     case EnemyActionKind::Attack:
                     case EnemyActionKind::Block:
-                    case EnemyActionKind::ApplyStatus: break;
+                    case EnemyActionKind::ApplyStatus:
+                    case EnemyActionKind::DelayApplyStatus:
+                    case EnemyActionKind::DelayBlock: break;
                     case EnemyActionKind::Split:
                         if (intent.actions.size() != 1 ||
                             action.splitCount != 2 ||
@@ -819,6 +846,38 @@ private:
                     1000000,
                     static_cast<long long>(a) + b)));
     }
+
+    void beginPlayerTurnEnemyEffects()
+    {
+        playerCardsPlayedThisTurn_ = 0;
+        enemyDamageTakenThisPlayerTurn_.assign(enemies_.size(), 0);
+        for (auto& enemy : enemies_) {
+            if (enemy.health <= 0) continue;
+            if (enemy.delayedBlock > 0) {
+                enemy.block = cappedAdd(enemy.block, enemy.delayedBlock);
+                enemy.delayedBlock = 0;
+            }
+            if (enemy.delayedStrength > 0) {
+                enemy.strength = cappedAdd(enemy.strength, enemy.delayedStrength);
+                enemy.delayedStrength = 0;
+            }
+        }
+    }
+
+    void triggerEnemyCardPlayPassives()
+    {
+        ++playerCardsPlayedThisTurn_;
+        for (std::size_t i = 0; i < enemies_.size(); ++i) {
+            if (enemies_[i].health <= 0 || i >= enemyDefinitions_.size()) continue;
+            const auto& definition = enemyDefinitions_[i];
+            if (definition.punishEveryNCards > 0 &&
+                definition.punishCardsDamage > 0 &&
+                playerCardsPlayedThisTurn_ % definition.punishEveryNCards == 0) {
+                dealDamage(player_, definition.punishCardsDamage);
+            }
+        }
+        updateResult();
+    }
     void splitEnemy(std::size_t index, const EnemyAction& action)
     {
         if (enemies_[index].health <= 0) {
@@ -928,13 +987,10 @@ private:
                     break;
 
                 case content::RelicEffectKind::DamageAll:
-                    for (auto& enemy : enemies_) {
-                        if (enemy.health <= 0) continue;
-                        dealDamage(
-                            enemy,
-                            computeDamage(
-                                player_, enemy, effect.amount,
-                                true, false));
+                    for (std::size_t index = 0; index < enemies_.size(); ++index) {
+                        if (enemies_[index].health <= 0) continue;
+                        dealDamageToEnemy(index, computeDamage(
+                            player_, enemies_[index], effect.amount, true, false));
                     }
                     break;
 
@@ -1234,11 +1290,45 @@ private:
             target.health - remainingDamage);
     }
 
+    void dealDamageToEnemy(std::size_t index, int amount)
+    {
+        if (index >= enemies_.size() || amount <= 0) return;
+        auto& target = enemies_[index];
+        if (index < enemyDefinitions_.size()) {
+            const int cap = enemyDefinitions_[index].maxDamagePerPlayerTurn;
+            if (cap > 0 && index < enemyDamageTakenThisPlayerTurn_.size()) {
+                const int allowed = (std::max)(
+                    0, cap - enemyDamageTakenThisPlayerTurn_[index]);
+                if (allowed <= 0) return;
+                const int absorbed = (std::min)(target.block, amount);
+                const int lifeDamage = (std::min)(amount - absorbed, allowed);
+                target.block -= absorbed;
+                target.health = (std::max)(0, target.health - lifeDamage);
+                enemyDamageTakenThisPlayerTurn_[index] += lifeDamage;
+                return;
+            }
+        }
+        const int before = target.health;
+        dealDamage(target, amount);
+        if (index < enemyDamageTakenThisPlayerTurn_.size()) {
+            enemyDamageTakenThisPlayerTurn_[index] +=
+                (std::max)(0, before - target.health);
+        }
+    }
+
     static void applyStatus(
         Combatant& target,
         StatusKind status,
         int stacks)
     {
+        const bool negative =
+            status == StatusKind::Vulnerable ||
+            status == StatusKind::Weak ||
+            status == StatusKind::Poison;
+        if (negative && stacks > 0 && target.artifact > 0) {
+            --target.artifact;
+            return;
+        }
         switch (status) {
         case StatusKind::Vulnerable:
             target.vulnerable =
@@ -1390,7 +1480,7 @@ private:
             for (int index : targets) {
                 auto& enemy = enemies_[index];
                 const int before = enemy.health;
-                dealDamage(enemy, computeDamage(
+                dealDamageToEnemy(static_cast<std::size_t>(index), computeDamage(
                     player_, enemy, effect.amount, true, false));
                 player_.block = cappedAdd(player_.block,
                     (std::max)(0, before - enemy.health));
@@ -1435,7 +1525,8 @@ private:
             for (auto& enemy : enemies_) {
                 if (enemy.health <= 0) continue;
                 const int stacks = static_cast<int>((std::min)(enemy.dust, 500000LL));
-                dealDamage(enemy, computeDamage(player_, enemy, stacks * 2, true, false));
+                const std::size_t index = static_cast<std::size_t>(&enemy - enemies_.data());
+                dealDamageToEnemy(index, computeDamage(player_, enemy, stacks * 2, true, false));
                 enemy.burn = (std::min)(1000000LL, enemy.burn + enemy.dust);
                 enemy.dust = 0;
             }
@@ -1445,7 +1536,8 @@ private:
                 auto& enemy = enemies_[index];
                 const int burn = static_cast<int>((std::min)(enemy.burn, 1000000LL));
                 const int dust = static_cast<int>((std::min)(enemy.dust, 500000LL));
-                dealDamage(enemy, computeDamage(player_, enemy, burn + dust * 2, true, false));
+                dealDamageToEnemy(static_cast<std::size_t>(index),
+                    computeDamage(player_, enemy, burn + dust * 2, true, false));
                 enemy.burn = 0;
                 enemy.dust = 0;
             }
@@ -1490,8 +1582,7 @@ private:
             } else if (
                 effect.kind == EffectKind::Damage ||
                 effect.kind == EffectKind::DamageAll) {
-                dealDamage(
-                    enemy,
+                dealDamageToEnemy(static_cast<std::size_t>(index),
                     computeDamage(
                         player_,
                         enemy,
@@ -1566,6 +1657,7 @@ private:
     std::vector<std::size_t> enemyPatternPositions_;
     std::vector<bool> enemyPhaseTwo_;
     std::vector<EnemyIntentSpec> currentEnemyIntents_;
+    std::vector<int> enemyDamageTakenThisPlayerTurn_;
 
     Combatant player_;
     std::vector<Combatant> enemies_;
@@ -1593,6 +1685,7 @@ private:
     BattleObserver* observer_ = nullptr;
     bool resolving_ = false;
     bool extraTurnRequested_ = false;
+    int playerCardsPlayedThisTurn_ = 0;
 };
 
 } // namespace battle

@@ -44,6 +44,8 @@ battle::EntityDefinition enemyDefinitionFor(const std::string& id) {
     if (id == "small_slime") return content::getSmallSlimeDefinition();
     if (id == "biter_first") return content::getBiterFirstDefinition();
     if (id == "biter_second") return content::getBiterSecondDefinition();
+    if (id == "bell_monk") return content::getBellMonkDefinition();
+    if (id == "eerie_coral") return content::getEerieCoralDefinition();
     battle::EntityDefinition fallback;
     fallback.id = id;
     fallback.name = id;

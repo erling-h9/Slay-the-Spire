@@ -11,7 +11,9 @@ enum class EnemyActionKind {
     Attack,
     Block,
     ApplyStatus,
-    Split
+    Split,
+    DelayApplyStatus,
+    DelayBlock
 };
 
 struct EnemyAction {
@@ -58,6 +60,13 @@ std::string switchPatternWhenEnemyDead;
     int initialPlatedArmor = 0;
     // 为将来的人工制品等“开局状态”保留；0 表示没有。
     int initialArtifact = 0;
+
+    // 0 表示没有“玩家每打 N 张牌后反击”的被动。
+    int punishEveryNCards = 0;
+    int punishCardsDamage = 0;
+
+    // 0 表示本玩家回合受到的生命伤害不设上限。
+    int maxDamagePerPlayerTurn = 0;
 };
 
 } // namespace battle
