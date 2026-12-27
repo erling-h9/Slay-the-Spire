@@ -591,8 +591,19 @@ public:
                     enemy.block = cappedAdd(enemy.block, amount);
                     break;
                 case EnemyActionKind::ApplyStatus:
-                    applyStatus(action.targetPlayer ? player_ : enemy,
+                    if (action.targetPlayer) {
+                        applyStatus(player_, action.status, amount);
+                    } else if (!action.targetEnemyId.empty()) {
+                        const int allyIndex = findLivingEnemyById(
+                            action.targetEnemyId, i);
+                        if (allyIndex >= 0) {
+                            applyStatus(
+                                enemies_[static_cast<std::size_t>(allyIndex)],
                                 action.status, amount);
+                        }
+                    } else {
+                        applyStatus(enemy, action.status, amount);
+                    }
                     break;
                 case EnemyActionKind::Split:
                     pendingSplits[i] = action;
@@ -670,7 +681,8 @@ private:
     {
         if (def.id.empty() || def.maxHealth <= 0 ||
             def.phaseTwoHealthPercent < 0 || def.phaseTwoHealthPercent > 100 ||
-            (def.phaseTwoHealthPercent > 0 && def.phaseTwoPattern.empty())) return false;
+            (def.phaseTwoHealthPercent > 0 && def.phaseTwoPattern.empty()) ||
+            (!def.switchPatternWhenEnemyDead.empty() && def.phaseTwoPattern.empty())) return false;
         for (const auto* pattern : {&def.pattern, &def.phaseTwoPattern}) {
             for (const auto& intent : *pattern) {
                 if (intent.actions.empty() || intent.actions.size() > 20) return false;
@@ -694,6 +706,11 @@ private:
                     default: return false;
                     }
                     if (action.kind == EnemyActionKind::ApplyStatus) {
+                        // 敌人状态动作只能选择玩家、自己或一名友方敌人，不能同时
+                        // 指向玩家和友方，避免配置写错后出现不确定的目标。
+                        if (action.targetPlayer && !action.targetEnemyId.empty()) {
+                            return false;
+                        }
                         switch (action.status) {
                         case StatusKind::Strength: case StatusKind::Dexterity:
                         case StatusKind::Weak: case StatusKind::Vulnerable:
@@ -711,11 +728,24 @@ private:
 
     bool shouldEnterPhaseTwo(std::size_t index) const
     {
-        const auto& def = enemyDefinitions_[index];
-        return enemies_[index].health > 0 && !enemyPhaseTwo_[index] &&
-            def.phaseTwoHealthPercent > 0 && !def.phaseTwoPattern.empty() &&
-            static_cast<long long>(enemies_[index].health) * 100 <=
-                static_cast<long long>(def.maxHealth) * def.phaseTwoHealthPercent;
+        if (index >= enemies_.size() || index >= enemyDefinitions_.size()) {
+            return false;
+        }
+
+        const auto& definition = enemyDefinitions_[index];
+        if (!definition.switchPatternWhenEnemyDead.empty() &&
+            isEnemyIdDead(definition.switchPatternWhenEnemyDead)) {
+            return true;
+        }
+
+        if (definition.phaseTwoHealthPercent <= 0 ||
+            definition.phaseTwoPattern.empty()) {
+            return false;
+        }
+
+        return static_cast<long long>(enemies_[index].health) * 100 <=
+            static_cast<long long>(definition.maxHealth) *
+                definition.phaseTwoHealthPercent;
     }
 
     void syncEnemyIntentFlags(std::size_t index)
@@ -740,7 +770,9 @@ private:
             return;
         }
         const auto& def = enemyDefinitions_[index];
-        if (shouldEnterPhaseTwo(index)) {
+        // 只有刚进入二阶段的那一刻才将意图位置归零。若已在二阶段，
+        // 仍要让 advance 正常推进，否则小啃兽会永远重复第一招。
+        if (!enemyPhaseTwo_[index] && shouldEnterPhaseTwo(index)) {
             enemyPhaseTwo_[index] = true;
             enemyPatternPositions_[index] = 0;
         } else if (advance) {
@@ -767,7 +799,12 @@ private:
     void refreshEnemyPhases()
     {
         for (std::size_t i = 0; i < enemies_.size(); ++i) {
-            if (enemies_[i].health <= 0 || shouldEnterPhaseTwo(i)) {
+            // 死亡敌人没有意图；已进入二阶段的敌人也不能重新归零。
+            if (enemies_[i].health <= 0 || enemyPhaseTwo_[i]) {
+                continue;
+            }
+
+            if (shouldEnterPhaseTwo(i)) {
                 planEnemyIntent(i, false);
             }
         }
@@ -1068,8 +1105,35 @@ private:
         return index >= 0 &&
                static_cast<std::size_t>(index) < enemies_.size() &&
                enemies_[index].health > 0;
+               
     }
 
+    int findLivingEnemyById(const std::string& id,
+                            std::size_t excludedIndex) const
+    {
+        if (id.empty()) return -1;
+
+        for (std::size_t i = 0; i < enemies_.size(); ++i) {
+            if (i == excludedIndex || enemies_[i].health <= 0) continue;
+            if (i < enemyDefinitions_.size() &&
+                enemyDefinitions_[i].id == id) {
+                return static_cast<int>(i);
+            }
+        }
+        return -1;
+    }
+
+    bool isEnemyIdDead(const std::string& id) const
+    {
+        if (id.empty()) return false;
+
+        for (std::size_t i = 0; i < enemyDefinitions_.size(); ++i) {
+            if (enemyDefinitions_[i].id == id) {
+                return i < enemies_.size() && enemies_[i].health <= 0;
+            }
+        }
+        return false;
+    }
     int livingEnemyCount() const
     {
         int count = 0;

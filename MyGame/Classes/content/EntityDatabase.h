@@ -384,5 +384,87 @@ inline battle::EntityDefinition getSewerClamDefinition()
     enemy.initialPlatedArmor = 9;
     return enemy;
 }
+inline battle::EntityDefinition getBiterFirstDefinition()
+{
+    using namespace battle;
 
+    EntityDefinition enemy;
+    enemy.id = "biter_first";
+    enemy.name = "小啃兽";
+    enemy.maxHealth = 30;
+
+    EnemyAction bite;
+    bite.kind = EnemyActionKind::Attack;
+    bite.amount = 5;
+
+    EnemyAction encourage;
+    encourage.kind = EnemyActionKind::ApplyStatus;
+    encourage.status = StatusKind::Strength;
+    encourage.amount = 3;
+    encourage.targetEnemyId = "biter_second";
+
+    EnemyAction tear;
+    tear.kind = EnemyActionKind::Attack;
+    tear.amount = 10;
+
+    EnemyIntentSpec first;
+    first.name = "啃咬";
+    first.description = "攻击 5 点。";
+    first.actions = {bite};
+
+    EnemyIntentSpec second;
+    second.name = "鼓舞";
+    second.description = "使另一只小啃兽获得 3 点力量。";
+    second.actions = {encourage};
+
+    EnemyIntentSpec third;
+    third.name = "撕咬";
+    third.description = "攻击 10 点。";
+    third.actions = {tear};
+
+    enemy.pattern = {first, second, third};
+    return enemy;
+}
+
+inline battle::EntityDefinition getBiterSecondDefinition()
+{
+    using namespace battle;
+
+    EntityDefinition enemy;
+    enemy.id = "biter_second";
+    enemy.name = "小啃兽";
+    enemy.maxHealth = 35;
+    enemy.switchPatternWhenEnemyDead = "biter_first";
+
+    EnemyAction passiveBlock;
+    passiveBlock.kind = EnemyActionKind::Block;
+    passiveBlock.amount = 11;
+
+    EnemyIntentSpec passive;
+    passive.hidden = true;
+    passive.actions = {passiveBlock};
+
+    EnemyAction attackFive;
+    attackFive.kind = EnemyActionKind::Attack;
+    attackFive.amount = 5;
+
+    EnemyAction attackThreeTimes;
+    attackThreeTimes.kind = EnemyActionKind::Attack;
+    attackThreeTimes.amount = 3;
+    attackThreeTimes.hits = 3;
+
+    EnemyIntentSpec firstAttack;
+    firstAttack.name = "啃咬";
+    firstAttack.description = "攻击 5 点。";
+    firstAttack.actions = {attackFive};
+
+    EnemyIntentSpec secondAttack;
+    secondAttack.name = "连续啃咬";
+    secondAttack.description = "攻击 3 点 3 次。";
+    secondAttack.actions = {attackThreeTimes};
+
+    enemy.pattern = {passive};
+    enemy.phaseTwoPattern = {firstAttack, secondAttack};
+    return enemy;
+}
 } // namespace content

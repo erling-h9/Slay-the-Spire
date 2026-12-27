@@ -42,6 +42,8 @@ battle::EntityDefinition enemyDefinitionFor(const std::string& id) {
     }
     if (id == "big_slime") return content::getBigSlimeDefinition();
     if (id == "small_slime") return content::getSmallSlimeDefinition();
+    if (id == "biter_first") return content::getBiterFirstDefinition();
+    if (id == "biter_second") return content::getBiterSecondDefinition();
     battle::EntityDefinition fallback;
     fallback.id = id;
     fallback.name = id;
@@ -348,6 +350,10 @@ EntityViewData BattleScene::makeEnemyData(std::size_t index) const {
     data.intent.valid = enemy.health > 0;
     if (index < intents.size()) {
         const battle::EnemyIntentSpec& intent = intents[index];
+        if (intent.hidden) {
+            data.intent.valid = false;
+            return data;
+        }
         int total = 0;
         bool attacking = false;
         for (const auto& action : intent.actions) {
