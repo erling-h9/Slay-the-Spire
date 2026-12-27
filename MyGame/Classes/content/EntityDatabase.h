@@ -516,4 +516,229 @@ inline battle::EntityDefinition getGojoBossDefinition()
     return enemy;
 }
 
+inline battle::EntityDefinition getAnglerDefinition()
+{
+    using namespace battle;
+    EntityDefinition enemy;
+    enemy.id = "angler";
+    enemy.name = "鮟鱇";
+    enemy.maxHealth = 44;
+
+    EnemyAction bite;
+    bite.kind = EnemyActionKind::Attack;
+    bite.amount = 7;
+
+    EnemyAction lure;
+    lure.kind = EnemyActionKind::Attack;
+    lure.amount = 3;
+    lure.hits = 2;
+
+    EnemyAction weaken;
+    weaken.kind = EnemyActionKind::ApplyStatus;
+    weaken.status = StatusKind::Weak;
+    weaken.amount = 1;
+    weaken.targetPlayer = true;
+
+    EnemyAction strengthen;
+    strengthen.kind = EnemyActionKind::ApplyStatus;
+    strengthen.status = StatusKind::Strength;
+    strengthen.amount = 2;
+    strengthen.targetPlayer = false;
+
+    EnemyAction guard;
+    guard.kind = EnemyActionKind::Block;
+    guard.amount = 8;
+
+    EnemyIntentSpec first{"尖牙", "攻击 7 点。", {bite}};
+    EnemyIntentSpec second{"诱饵连咬", "攻击 3 点 2 次，并给予 1 层虚弱。", {lure, weaken}};
+    EnemyIntentSpec third{"深水蓄势", "获得 2 点力量，并获得 8 点格挡。", {strengthen, guard}};
+    enemy.pattern = {first, second, third};
+    return enemy;
+}
+
+inline battle::EntityDefinition getCultistDefinition()
+{
+    using namespace battle;
+    EntityDefinition enemy;
+    enemy.id = "cultist";
+    enemy.name = "邪教徒";
+    enemy.maxHealth = 42;
+
+    EnemyAction charm;
+    charm.kind = EnemyActionKind::ApplyStatus;
+    charm.status = StatusKind::Strength;
+    charm.amount = 2;
+    charm.targetPlayer = false;
+
+    EnemyAction slash;
+    slash.kind = EnemyActionKind::Attack;
+    slash.amount = 7;
+
+    EnemyAction fanatic;
+    fanatic.kind = EnemyActionKind::Attack;
+    fanatic.amount = 4;
+    fanatic.hits = 2;
+
+    EnemyAction guard;
+    guard.kind = EnemyActionKind::Block;
+    guard.amount = 6;
+
+    EnemyIntentSpec first{"黑暗仪式", "获得 2 点力量。", {charm}};
+    EnemyIntentSpec second{"暗刃", "攻击 7 点。", {slash}};
+    EnemyIntentSpec third{"狂热连斩", "攻击 4 点 2 次，并获得 6 点格挡。", {fanatic, guard}};
+    enemy.pattern = {first, second, third};
+    return enemy;
+}
+
+inline battle::EntityDefinition getJellyDefinition()
+{
+    using namespace battle;
+    EntityDefinition enemy;
+    enemy.id = "jelly";
+    enemy.name = "水母";
+    enemy.maxHealth = 40;
+
+    EnemyAction sting;
+    sting.kind = EnemyActionKind::Attack;
+    sting.amount = 5;
+
+    EnemyAction weaken;
+    weaken.kind = EnemyActionKind::ApplyStatus;
+    weaken.status = StatusKind::Weak;
+    weaken.amount = 1;
+    weaken.targetPlayer = true;
+
+    EnemyAction shock;
+    shock.kind = EnemyActionKind::Attack;
+    shock.amount = 7;
+
+    EnemyAction block;
+    block.kind = EnemyActionKind::Block;
+    block.amount = 9;
+
+    EnemyAction strengthen;
+    strengthen.kind = EnemyActionKind::ApplyStatus;
+    strengthen.status = StatusKind::Strength;
+    strengthen.amount = 1;
+    strengthen.targetPlayer = false;
+
+    EnemyIntentSpec first{"触手麻痹", "攻击 5 点，并给予 1 层虚弱。", {sting, weaken}};
+    EnemyIntentSpec second{"电击", "攻击 7 点。", {shock}};
+    EnemyIntentSpec third{"漂浮", "获得 1 点力量，并获得 9 点格挡。", {strengthen, block}};
+    enemy.pattern = {first, second, third};
+    return enemy;
+}
+
+inline battle::EntityDefinition getPlantDefinition()
+{
+    using namespace battle;
+    EntityDefinition enemy;
+    enemy.id = "plant";
+    enemy.name = "植物";
+    enemy.maxHealth = 48;
+
+    EnemyAction vine;
+    vine.kind = EnemyActionKind::Attack;
+    vine.amount = 6;
+
+    EnemyAction weaken;
+    weaken.kind = EnemyActionKind::ApplyStatus;
+    weaken.status = StatusKind::Weak;
+    weaken.amount = 1;
+    weaken.targetPlayer = true;
+
+    EnemyAction entangle;
+    entangle.kind = EnemyActionKind::Attack;
+    entangle.amount = 4;
+    entangle.hits = 2;
+
+    EnemyAction guard;
+    guard.kind = EnemyActionKind::Block;
+    guard.amount = 8;
+
+    EnemyAction drain;
+    drain.kind = EnemyActionKind::Attack;
+    drain.amount = 9;
+
+    EnemyIntentSpec first{"藤蔓缠绕", "攻击 6 点，并给予 1 层虚弱。", {vine, weaken}};
+    EnemyIntentSpec second{"根系抽击", "攻击 4 点 2 次，并获得 8 点格挡。", {entangle, guard}};
+    EnemyIntentSpec third{"汲取", "攻击 9 点。", {drain}};
+    enemy.pattern = {first, second, third};
+    return enemy;
+}
+
+inline battle::EntityDefinition getSquidDefinition()
+{
+    using namespace battle;
+    EntityDefinition enemy;
+    enemy.id = "squid";
+    enemy.name = "乌贼";
+    enemy.maxHealth = 46;
+
+    EnemyAction ink;
+    ink.kind = EnemyActionKind::Attack;
+    ink.amount = 5;
+
+    EnemyAction weaken;
+    weaken.kind = EnemyActionKind::ApplyStatus;
+    weaken.status = StatusKind::Weak;
+    weaken.amount = 1;
+    weaken.targetPlayer = true;
+
+    EnemyAction tentacle;
+    tentacle.kind = EnemyActionKind::Attack;
+    tentacle.amount = 2;
+    tentacle.hits = 4;
+
+    EnemyAction escape;
+    escape.kind = EnemyActionKind::Block;
+    escape.amount = 10;
+
+    EnemyAction strengthen;
+    strengthen.kind = EnemyActionKind::ApplyStatus;
+    strengthen.status = StatusKind::Strength;
+    strengthen.amount = 1;
+    strengthen.targetPlayer = false;
+
+    EnemyIntentSpec first{"墨汁", "攻击 5 点，并给予 1 层虚弱。", {ink, weaken}};
+    EnemyIntentSpec second{"触腕连击", "攻击 2 点 4 次。", {tentacle}};
+    EnemyIntentSpec third{"喷墨逃走", "获得 1 点力量，并获得 10 点格挡。", {strengthen, escape}};
+    enemy.pattern = {first, second, third};
+    return enemy;
+}
+
+inline battle::EntityDefinition getWhaleDefinition()
+{
+    using namespace battle;
+    EntityDefinition enemy;
+    enemy.id = "whale";
+    enemy.name = "鲸";
+    enemy.maxHealth = 72;
+
+    EnemyAction breach;
+    breach.kind = EnemyActionKind::Attack;
+    breach.amount = 10;
+
+    EnemyAction wave;
+    wave.kind = EnemyActionKind::Attack;
+    wave.amount = 4;
+    wave.hits = 3;
+
+    EnemyAction strengthen;
+    strengthen.kind = EnemyActionKind::ApplyStatus;
+    strengthen.status = StatusKind::Strength;
+    strengthen.amount = 1;
+    strengthen.targetPlayer = false;
+
+    EnemyAction guard;
+    guard.kind = EnemyActionKind::Block;
+    guard.amount = 14;
+
+    EnemyIntentSpec first{"巨浪", "攻击 10 点。", {breach}};
+    EnemyIntentSpec second{"鲸吞", "攻击 4 点 3 次。", {wave}};
+    EnemyIntentSpec third{"深潜", "获得 1 点力量，并获得 14 点格挡。", {strengthen, guard}};
+    enemy.pattern = {first, second, third};
+    return enemy;
+}
+
 } // namespace content
