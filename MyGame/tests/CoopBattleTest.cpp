@@ -28,6 +28,31 @@ int findCard(const net::PlayerView& player, const std::string& id)
 
 int main()
 {
+    // Exercise every pairing so that passives never depend on seat or card pool.
+    for (int host = 0; host <= 1; ++host) {
+        for (int guest = 0; guest <= 1; ++guest) {
+            net::RoomState pair;
+            pair.players[0].hero = host;
+            pair.players[1].hero = guest;
+            pair.players[0].ready = pair.players[1].ready = true;
+            net::CoopBattle match;
+            check(match.start(pair, 7), "all co-op decks pass ownership checks");
+            for (int round = 1; round <= 2; ++round) {
+                for (int seat = 0; seat < 2; ++seat) {
+                    const bool guard = (seat == 0 ? host : guest) == 0;
+                    const auto& player = pair.players[seat];
+                    check(player.block == (guard ? 2 : 0), "guard block follows hero");
+                    check(player.energy == (guard ? 3 : 4), "spark energy follows hero");
+                }
+                if (round == 1) {
+                    std::string reason;
+                    check(match.endTurn(pair, 0, reason) && match.endTurn(pair, 1, reason),
+                          "both players can finish the first round");
+                }
+            }
+        }
+    }
+
     net::RoomState state;
     state.players[0].hero = 0;
     state.players[1].hero = 1;
