@@ -39,17 +39,17 @@ inline const std::vector<CharacterPreset>& characterPresets() {
             cocos2d::Color4F(0.95f, 0.80f, 0.42f, 1.0f)
         },
         {
-            "frost_dragon",
-            "霜龙",
-            "连击与护甲的猎手",
-            "用连击压制敌人，用护甲拖到对手露出破绽。",
-            "art/characters/frost_dragon.png",
-            64,
-            {"strike", "strike", "strike", "strike",
-             "defend", "defend", "defend",
-             "milk_combo", "glance", "prostration", "crescendo"},
-            {},
-            cocos2d::Color4F(0.52f, 0.78f, 1.0f, 1.0f)
+            "sukuna",
+            "两面宿傩",
+            "诅咒之王",
+            "以斩击、火焰与领域压制对手，牌组专属宿傩牌。",
+            "art/characters/sukuna.png",
+            80,
+            {"strike", "strike", "strike", "strike", "strike",
+             "defend", "defend", "defend", "defend", "defend",
+             "kai", "hachi"},
+            {"sukuna_finger"},
+            cocos2d::Color4F(0.88f, 0.22f, 0.20f, 1.0f)
         }
     };
     return presets;

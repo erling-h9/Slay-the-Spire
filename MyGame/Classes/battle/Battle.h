@@ -70,6 +70,12 @@ public:
             if (!card || !validCard(*card)) {
                 return false;
             }
+
+            // 角色专属牌不能混入其他角色的牌组；空归属表示通用基础牌。
+            if (!card->characterId.empty() &&
+                card->characterId != run.characterId) {
+                return false;
+            }
         }
 
         // 按 ID 查遗物定义，不再只允许 milk_egg。
@@ -999,6 +1005,17 @@ private:
                    static_cast<std::size_t>(target) <
                        enemies_.size() &&
                    !enemies_[target].intentAttack;
+
+        case EffectCondition::TargetHealthAtLeastPercent:
+            return target >= 0 &&
+                   static_cast<std::size_t>(target) <
+                       enemies_.size() &&
+                   static_cast<std::size_t>(target) <
+                       enemyDefinitions_.size() &&
+                   static_cast<long long>(enemies_[target].health) * 100 >=
+                       static_cast<long long>(
+                           enemyDefinitions_[target].maxHealth) *
+                           effect.conditionPercent;
         }
 
         return false;
@@ -1159,6 +1176,17 @@ private:
         case EffectKind::GainEnergy:
             turn_.energy =
                 cappedAdd(turn_.energy, effect.amount);
+            return;
+
+        case EffectKind::Heal:
+            player_.health = (std::min)(
+                playerDefinition_.maxHealth,
+                cappedAdd(player_.health, effect.amount));
+            return;
+
+        case EffectKind::LoseHealth:
+            player_.health =
+                (std::max)(0, player_.health - effect.amount);
             return;
 
         case EffectKind::EnterStance:

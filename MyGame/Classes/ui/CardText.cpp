@@ -14,7 +14,7 @@ using battle::StatusKind;
 
 namespace {
 
-std::string conditionSuffix(EffectCondition condition) {
+std::string conditionSuffix(EffectCondition condition, int percent = 50) {
     switch (condition) {
         case EffectCondition::TargetIntentAttack:
             return "敌攻：";
@@ -26,6 +26,8 @@ std::string conditionSuffix(EffectCondition condition) {
             return "愤怒时：";
         case EffectCondition::NotInStanceWrath:
             return "非愤怒时：";
+        case EffectCondition::TargetHealthAtLeastPercent:
+            return "目标生命≥" + std::to_string(percent) + "%：";
         default:
             return "";
     }
@@ -33,7 +35,7 @@ std::string conditionSuffix(EffectCondition condition) {
 
 std::string describeEffect(const Card& card, const EffectSpec& e) {
     std::ostringstream out;
-    const std::string prefix = conditionSuffix(e.condition);
+    const std::string prefix = conditionSuffix(e.condition, e.conditionPercent);
 
     switch (e.kind) {
         case EffectKind::Damage:
@@ -82,6 +84,12 @@ std::string describeEffect(const Card& card, const EffectSpec& e) {
         case EffectKind::AddPower:
             out << "获得持续能力";
             break;
+        case EffectKind::Heal:
+            out << "回复 " << e.amount << " 生命";
+            break;
+        case EffectKind::LoseHealth:
+            out << "失去 " << e.amount << " 生命";
+            break;
     }
 
     return prefix + out.str();
@@ -127,7 +135,8 @@ bool needsTarget(const Card& card) {
         const CardTarget target = (e.target == CardTarget::None) ? card.target : e.target;
         if (target == CardTarget::SingleEnemy) return true;
         if (e.condition == EffectCondition::TargetIntentAttack ||
-            e.condition == EffectCondition::TargetIntentNotAttack) {
+            e.condition == EffectCondition::TargetIntentNotAttack ||
+            e.condition == EffectCondition::TargetHealthAtLeastPercent) {
             return true;
         }
     }

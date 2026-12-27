@@ -633,9 +633,11 @@ void BattleScene::checkResult() {
 
 void BattleScene::showReward() {
     std::vector<const battle::Card*> pool;
+    const std::string& characterId = runProgress().characterId;
     for (const auto& card : content::getAllCards()) {
         if (card.rarity == battle::CardRarity::Starter) continue;
         if (card.id == "milk_egg_card") continue;
+        if (!card.characterId.empty() && card.characterId != characterId) continue;
         pool.push_back(&card);
     }
     std::mt19937 rng(static_cast<unsigned>(std::time(nullptr)));

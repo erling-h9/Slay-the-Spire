@@ -55,7 +55,9 @@ enum class EffectKind {
     DamageWithMantra,
     ExtraTurn,
     QueueDeath,
-    AddPower
+    AddPower,
+    Heal,
+    LoseHealth
 };
 
 enum class EffectCondition {
@@ -64,7 +66,8 @@ enum class EffectCondition {
     TargetIntentNotAttack,
     InStanceCalm,
     InStanceWrath,
-    NotInStanceWrath
+    NotInStanceWrath,
+    TargetHealthAtLeastPercent
 };
 
 enum class RepeatMode {
@@ -86,6 +89,7 @@ struct EffectSpec {
 
     StanceKind stance = StanceKind::None;
     EffectCondition condition = EffectCondition::None;
+    int conditionPercent = 50;
     RepeatMode repeat = RepeatMode::Once;
 
     // None 表示沿用整张牌的默认目标。
@@ -121,6 +125,9 @@ struct Card {
     std::vector<EffectSpec> upgradedEffects;
     bool losesEtherealOnUpgrade = false;
     int costReductionOnRetain = 0;
+
+    // 空字符串表示通用牌（如基础打击/防御）；其余牌仅属于对应角色。
+    std::string characterId;
 };
 
 } // namespace battle

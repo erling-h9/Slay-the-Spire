@@ -588,6 +588,156 @@ battle::Card makeTantrum()
     return card;
 }
 
+// 宿傩初始牌：解与捌（当前使用现有引擎可表达的伤害/条件）。
+battle::Card makeKai()
+{
+    battle::Card card;
+    card.id = "kai";
+    card.name = "解";
+    card.cost = 1;
+    card.type = battle::CardType::Attack;
+    card.target = battle::CardTarget::SingleEnemy;
+    card.rarity = battle::CardRarity::Starter;
+    card.characterId = "sukuna";
+    auto hit = makeEffect(battle::EffectKind::Damage, 2);
+    hit.repeat = battle::RepeatMode::Times;
+    hit.times = 4;
+    card.effects.push_back(hit);
+    auto upgradedHit = hit;
+    upgradedHit.amount = 3;
+    card.upgradedEffects.push_back(upgradedHit);
+    return card;
+}
+
+battle::Card makeHachi()
+{
+    battle::Card card;
+    card.id = "hachi";
+    card.name = "捌";
+    card.cost = 2;
+    card.type = battle::CardType::Attack;
+    card.target = battle::CardTarget::SingleEnemy;
+    card.rarity = battle::CardRarity::Starter;
+    card.characterId = "sukuna";
+    card.effects.push_back(makeEffect(battle::EffectKind::Damage, 10));
+    auto bonus = makeEffect(battle::EffectKind::Damage, 4);
+    bonus.condition = battle::EffectCondition::TargetHealthAtLeastPercent;
+    bonus.conditionPercent = 50;
+    card.effects.push_back(bonus);
+    auto upgraded = makeEffect(battle::EffectKind::Damage, 12);
+    auto upgradedBonus = makeEffect(battle::EffectKind::Damage, 6);
+    upgradedBonus.condition = battle::EffectCondition::TargetHealthAtLeastPercent;
+    upgradedBonus.conditionPercent = 50;
+    card.upgradedEffects.push_back(upgraded);
+    card.upgradedEffects.push_back(upgradedBonus);
+    return card;
+}
+
+battle::Card makeHachiSpiderweb()
+{
+    battle::Card card;
+    card.id = "hachi_spiderweb";
+    card.name = "捌·蜘蛛之网";
+    card.cost = 2;
+    card.type = battle::CardType::Attack;
+    card.target = battle::CardTarget::AllEnemies;
+    card.rarity = battle::CardRarity::Common;
+    card.characterId = "sukuna";
+    auto hit = makeEffect(battle::EffectKind::Damage, 4);
+    hit.repeat = battle::RepeatMode::Times;
+    hit.times = 2;
+    card.effects.push_back(hit);
+    auto weak = makeEffect(battle::EffectKind::ApplyStatus);
+    weak.status = battle::StatusKind::Weak;
+    weak.statusStacks = 1;
+    card.effects.push_back(weak);
+    auto upgradedWeak = weak;
+    upgradedWeak.statusStacks = 2;
+    card.upgradedEffects.push_back(hit);
+    card.upgradedEffects.push_back(upgradedWeak);
+    return card;
+}
+
+battle::Card makeKaiSlash()
+{
+    battle::Card card;
+    card.id = "kai_slash";
+    card.name = "解·斩";
+    card.cost = 0;
+    card.type = battle::CardType::Attack;
+    card.target = battle::CardTarget::SingleEnemy;
+    card.rarity = battle::CardRarity::Common;
+    card.characterId = "sukuna";
+    card.effects.push_back(makeEffect(battle::EffectKind::Damage, 4));
+    card.effects.push_back(makeEffect(battle::EffectKind::Draw, 1));
+    card.upgradedEffects.push_back(makeEffect(battle::EffectKind::Damage, 7));
+    card.upgradedEffects.push_back(makeEffect(battle::EffectKind::Draw, 1));
+    return card;
+}
+
+battle::Card makeReverseTechnique()
+{
+    battle::Card card;
+    card.id = "reverse_technique";
+    card.name = "反转术式";
+    card.cost = 1;
+    card.type = battle::CardType::Skill;
+    card.rarity = battle::CardRarity::Uncommon;
+    card.characterId = "sukuna";
+    card.exhaust = true;
+    card.effects.push_back(makeEffect(battle::EffectKind::Heal, 7));
+    card.effects.push_back(makeEffect(battle::EffectKind::GainEnergy, 1));
+    card.effects.push_back(makeEffect(battle::EffectKind::Draw, 1));
+    card.upgradedEffects.push_back(makeEffect(battle::EffectKind::Heal, 7));
+    card.upgradedEffects.push_back(makeEffect(battle::EffectKind::GainEnergy, 1));
+    card.upgradedEffects.push_back(makeEffect(battle::EffectKind::Draw, 2));
+    return card;
+}
+
+battle::Card makeTenAgito()
+{
+    battle::Card card;
+    card.id = "ten_agito";
+    card.name = "十影·嵌合兽·颚吐";
+    card.cost = 3;
+    card.type = battle::CardType::Skill;
+    card.target = battle::CardTarget::AllEnemies;
+    card.rarity = battle::CardRarity::Rare;
+    card.characterId = "sukuna";
+    card.exhaust = true;
+    card.upgradedCost = 2;
+    card.effects.push_back(makeEffect(battle::EffectKind::Block, 30));
+    card.effects.push_back(makeEffect(battle::EffectKind::Damage, 15));
+    auto weak = makeEffect(battle::EffectKind::ApplyStatus);
+    weak.status = battle::StatusKind::Weak;
+    weak.statusStacks = 3;
+    card.effects.push_back(weak);
+    auto vulnerable = makeEffect(battle::EffectKind::ApplyStatus);
+    vulnerable.status = battle::StatusKind::Vulnerable;
+    vulnerable.statusStacks = 3;
+    card.effects.push_back(vulnerable);
+    return card;
+}
+
+battle::Card makeVowStart()
+{
+    battle::Card card;
+    card.id = "vow_start";
+    card.name = "束缚·启动";
+    card.cost = 1;
+    card.type = battle::CardType::Skill;
+    card.rarity = battle::CardRarity::Rare;
+    card.characterId = "sukuna";
+    card.exhaust = true;
+    card.effects.push_back(makeEffect(battle::EffectKind::GainEnergy, 3));
+    card.effects.push_back(makeEffect(battle::EffectKind::Draw, 3));
+    card.effects.push_back(makeEffect(battle::EffectKind::LoseHealth, 6));
+    card.upgradedEffects.push_back(makeEffect(battle::EffectKind::GainEnergy, 3));
+    card.upgradedEffects.push_back(makeEffect(battle::EffectKind::Draw, 4));
+    card.upgradedEffects.push_back(makeEffect(battle::EffectKind::LoseHealth, 6));
+    return card;
+}
+
 // 宿傩领域牌：当前先接入背景切换与能力标记；自动打出解/捌等完整效果待 A/B 补齐。
 battle::Card makeDomainShrine()
 {
@@ -598,6 +748,7 @@ battle::Card makeDomainShrine()
     card.type = battle::CardType::Power;
     card.rarity = battle::CardRarity::Rare;
     card.retain = true;
+    card.characterId = "sukuna";
     card.effects.push_back(makeEffect(battle::EffectKind::AddPower));
     card.upgradedRetain = true;
     return card;
@@ -607,7 +758,8 @@ battle::Card makeDomainShrine()
 
 const std::vector<battle::Card>& getAllCards()
 {
-    static const std::vector<battle::Card> cards = {
+    static const std::vector<battle::Card> cards = [] {
+        std::vector<battle::Card> list = {
         [] {
             battle::Card card{"strike", "打击", 1, 6, 0};
             auto effect = makeEffect(battle::EffectKind::Damage, 9);
@@ -648,8 +800,26 @@ const std::vector<battle::Card>& getAllCards()
         makeBrilliance(),
         makeLessonLearned(),
         makeTantrum(),
+        makeKai(),
+        makeHachi(),
+        makeHachiSpiderweb(),
+        makeKaiSlash(),
+        makeReverseTechnique(),
+        makeTenAgito(),
+        makeVowStart(),
         makeDomainShrine()
-    };
+        };
+
+        // 基础打击/防御为通用牌；其余未显式标注的牌归属奶龙。
+        for (battle::Card& card : list) {
+            if (card.id == "strike" || card.id == "defend") {
+                card.characterId.clear();
+            } else if (card.characterId.empty()) {
+                card.characterId = "milk_dragon";
+            }
+        }
+        return list;
+    }();
 
     return cards;
 }
