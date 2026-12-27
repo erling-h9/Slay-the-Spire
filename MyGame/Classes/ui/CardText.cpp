@@ -35,7 +35,20 @@ std::string conditionSuffix(EffectCondition condition, int percent = 50) {
 
 std::string describeEffect(const Card& card, const EffectSpec& e) {
     std::ostringstream out;
-    const std::string prefix = conditionSuffix(e.condition, e.healthPercent);
+    const int percent = e.healthPercent > 0
+        ? e.healthPercent : e.conditionPercent;
+    const std::string prefix = conditionSuffix(e.condition, percent);
+    const auto numberText = [&card](int base, int mult, int offset) {
+        if (!card.isXCost || (mult == 0 && offset == 0)) {
+            return std::to_string(base);
+        }
+        std::ostringstream t;
+        if (mult == 1) t << "X";
+        else t << mult << "X";
+        if (offset > 0) t << "+" << offset;
+        else if (offset < 0) t << offset;
+        return t.str();
+    };
 
     switch (e.kind) {
         case EffectKind::Damage:
@@ -56,10 +69,14 @@ std::string describeEffect(const Card& card, const EffectSpec& e) {
         case EffectKind::GainEnergy:
             out << "获得 " << e.amount << " 能量";
             break;
-        case EffectKind::ApplyStatus:
-            if (card.target == CardTarget::AllEnemies) out << "全体：";
-            out << e.statusStacks << " 层" << CardText::statusName(e.status);
+        case EffectKind::ApplyStatus: {
+            const CardTarget tgt = (e.target == CardTarget::None)
+                ? card.target : e.target;
+            if (tgt == CardTarget::AllEnemies) out << "全体：";
+            out << numberText(e.statusStacks, e.xMultiplier, e.xOffset)
+                << " 层" << CardText::statusName(e.status);
             break;
+        }
         case EffectKind::EnterStance:
             out << "进入" << CardText::stanceName(e.stance);
             break;
@@ -90,26 +107,34 @@ std::string describeEffect(const Card& card, const EffectSpec& e) {
         case EffectKind::LoseHealth:
             out << "失去 " << e.amount << " 生命";
             break;
-        case EffectKind::DetonateDust:
-            out << "引爆粉尘，每层造成 2 伤害";
-            break;
-        case EffectKind::DetonateBurnAndDust:
-            out << "引爆灼烧与粉尘";
-            break;
         case EffectKind::DelayEnergy:
-            out << "下回合获得 " << e.amount << " 能量";
+            out << "下回合获得 " << e.amount << " 点能量";
             break;
         case EffectKind::DelayDraw:
-            out << "下回合抽 " << e.amount << " 张";
+            out << "下回合抽 " << e.amount << " 张牌";
             break;
         case EffectKind::BoostNextSlash:
-            out << "下一张斩击牌额外打出一次";
+            out << "本回合下一张斩击牌伤害 ×1.5";
             break;
         case EffectKind::ApplyBurn:
-            out << "给予 " << e.amount << " 层灼烧";
+            out << "给予 " << numberText(e.amount, e.xMultiplier, e.xOffset)
+                << " 层灼烧";
             break;
         case EffectKind::ApplyDust:
-            out << "给予 " << e.amount << " 层粉尘";
+            out << "给予 " << numberText(e.amount, e.xMultiplier, e.xOffset)
+                << " 层粉尘";
+            break;
+        case EffectKind::DetonateDust:
+            out << "引爆所有敌人的粉尘（每层 2 点伤害，并转为灼烧）";
+            break;
+        case EffectKind::DetonateBurnAndDust:
+            out << "引爆目标的灼烧与粉尘（灼烧每层 1 点、粉尘每层 2 点，并清除）";
+            break;
+        case EffectKind::RejectWithHand:
+            out << "本回合每次对此敌人造成伤害，获得 " << e.amount << " 点护甲";
+            break;
+        case EffectKind::BoostNextAttack:
+            out << "下一张攻击牌每段伤害 +" << e.amount;
             break;
     }
 
@@ -148,7 +173,7 @@ std::string statusName(StatusKind status) {
         case StatusKind::Burn: return "灼烧";
         case StatusKind::Dust: return "粉尘";
         case StatusKind::Intangible: return "无实体";
-        case StatusKind::PlatedArmor: return "多层护甲";
+        case StatusKind::PlatedArmor: return "覆甲";
     }
     return "状态";
 }
@@ -193,6 +218,7 @@ std::string describe(const Card& card) {
     if (card.retain) out << "\n保留";
     if (card.exhaust) out << "\n消耗";
     if (card.ethereal) out << "\n虚无";
+    if (card.innate) out << "\n固有";
     return out.str();
 }
 

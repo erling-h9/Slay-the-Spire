@@ -132,6 +132,8 @@ for (const auto& definition : enemyDefinitions_) {
     enemy.platedArmor = (std::max)(0, definition.initialPlatedArmor);
     enemy.artifact = (std::max)(0, definition.initialArtifact);
     enemy.delayedStrength = 0;
+    enemy.delayedBlock = 0;
+    enemy.delayedIntangible = 0;
 }
 
         enemyPatternPositions_.assign(enemies_.size(), 0);
@@ -157,6 +159,14 @@ for (const auto& definition : enemyDefinitions_) {
         extraTurnRequested_ = false;
         powers_.clear();
         powerValues_.clear();
+        powerCounters_.clear();
+        slashPlayedThisTurn_ = 0;
+        nextSlashBoost_ = false;
+        mahoragaPlayedThisBattle_ = false;
+        activeSlashDamageMultiplier_ = 1.0;
+        nextAttackBonus_ = 0;
+        activeAttackDamageBonus_ = 0;
+        rejectWithHandBonus_.assign(enemies_.size(), 0);
         delayedEnergyNextTurn_ = 0;
         delayedDrawNextTurn_ = 0;
         playerCardsPlayedThisTurn_ = 0;
@@ -242,7 +252,42 @@ for (const auto& definition : enemyDefinitions_) {
         if (!definition) return -1;
         const Card card = resolveCard(*definition, pile_.getHandInstance(handIndex));
         if (pile_.isHandCardFreeThisTurn(handIndex)) return 0;
-        return (std::max)(0, card.cost + pile_.getHandCostDelta(handIndex));
+        if (card.isXCost) return (std::max)(0, turn_.energy);
+        int cost = card.cost;
+        if (card.id == "world_slash" && mahoragaPlayedThisBattle_) {
+            cost = 1;
+        }
+        if (hasTag(card, "slash")) {
+            cost = cappedAdd(cost, powerCount("vow_slash"));
+        }
+        return (std::max)(0, cost + pile_.getHandCostDelta(handIndex));
+    }
+
+    bool canPlayCardFromHand(std::size_t handIndex, int targetIndex = -1) const
+    {
+        if (turn_.phase != BattlePhase::PlayerTurn ||
+            isFinished() || resolving_) {
+            return false;
+        }
+        const auto& hand = pile_.getHand();
+        if (handIndex >= hand.size()) return false;
+        const Card* definition = content::findCard(hand[handIndex]);
+        if (!definition || !validCard(*definition)) return false;
+        const Card card = resolveCard(
+            *definition, pile_.getHandInstance(handIndex));
+        if (card.id == "signature_move" &&
+            !onlyAttackInHand(handIndex)) {
+            return false;
+        }
+        const auto effects = effectiveEffects(card);
+        for (const auto& effect : effects) {
+            if (targetIndex >= 0 &&
+                needsSingleTarget(card, effect) &&
+                !liveTarget(targetIndex)) {
+                return false;
+            }
+        }
+        return turn_.energy >= getHandCardCost(handIndex);
     }
 
     bool isHandCardUpgraded(std::size_t handIndex) const
@@ -400,6 +445,10 @@ for (const auto& definition : enemyDefinitions_) {
         const Card card = resolveCard(*definition, instance);
         const auto effects = effectiveEffects(card);
 
+        if (card.id == "signature_move" && !onlyAttackInHand(handIndex)) {
+            return PlayCardResult::InvalidState;
+        }
+
         for (const auto& effect : effects) {
             if (needsSingleTarget(card, effect) &&
                 !liveTarget(targetIndex)) {
@@ -423,6 +472,7 @@ for (const auto& definition : enemyDefinitions_) {
             selectedChoice = *found;
             hasChoice = true;
         }
+        const int xValue = card.isXCost ? (std::max)(0, turn_.energy) : 0;
         const int actualCost = getHandCardCost(handIndex);
         if (turn_.energy < actualCost) {
             return PlayCardResult::NotEnoughEnergy;
@@ -438,34 +488,8 @@ for (const auto& definition : enemyDefinitions_) {
             pile_.moveChoiceToHandFreeThisTurn(selectedChoice);
         }
 
-        // 大笑的两个条件效果共用出牌时的姿态。
-        const bool startedCalm =
-            stance_ == StanceKind::Calm;
-
-        for (const auto& effect : effects) {
-            if (player_.health <= 0) break;
-
-            if (!conditionMatches(
-                    effect, targetIndex, startedCalm)) {
-                continue;
-            }
-
-            const int repeats =
-                effect.repeat == RepeatMode::Times
-                    ? effect.times
-                    : effect.repeat == RepeatMode::PerEnemy
-                        ? livingEnemyCount()
-                        : 1;
-
-            for (int i = 0; i < repeats; ++i) {
-                const bool mayUpgrade = card.id == "lesson_learned" &&
-                    effect.kind == EffectKind::Damage && liveTarget(targetIndex);
-                applyEffect(card, effect, targetIndex);
-                if (mayUpgrade && !liveTarget(targetIndex)) {
-                    upgradeRandomDeckCard();
-                }
-            }
-        }
+        // 宿傩的斩击/十影/自动打出等规则统一在这里执行。
+        executeCard(card, targetIndex, false, xValue);
 
         pile_.finishPlayedCard(instance, card.exhaust || card.type == CardType::Power);
 
@@ -536,6 +560,16 @@ for (const auto& definition : enemyDefinitions_) {
         }
         pile_.clearHandFreeThisTurn();
 
+        // 回合结束时触发的宿傩能力（十影固定数值）。
+        triggerPlayerTurnEndPowers();
+        updateResult();
+        if (isFinished()) {
+            publishState();
+            resolving_ = false;
+            return true;
+        }
+        resetTurnTemporaryState();
+
         // 神格默认在玩家回合结束时退出；退出姿态本身不再额外给能量。
         if (stance_ == StanceKind::Divinity) {
             stance_ = StanceKind::None;
@@ -555,6 +589,7 @@ for (const auto& definition : enemyDefinitions_) {
                     relicCounters_[i] = 0;
                 }
             }
+            resetTurnTemporaryState();
             pile_.draw(5, 10);
             triggerPlayerTurnStartPowers();
             publishState();
@@ -642,6 +677,9 @@ const auto intent = currentEnemyIntents_[i];
                     case EnemyActionKind::DelayApplyStatus:
                     if (action.status == StatusKind::Strength) {
                         enemy.delayedStrength = cappedAdd(enemy.delayedStrength, amount);
+                    } else if (action.status == StatusKind::Intangible) {
+                        enemy.delayedIntangible = cappedAdd(
+                            enemy.delayedIntangible, amount);
                     }
                     break;
                 case EnemyActionKind::DelayBlock:
@@ -677,10 +715,14 @@ const auto intent = currentEnemyIntents_[i];
 
         player_.block = 0;
 
-        // 敌方回合结束：覆甲减一；无实体减一并让玩家获得一点力量。
+        // 敌方回合结束：覆甲减一；玩家无实体减一并让玩家获得一点力量；
+        // 敌方无实体只持续到本次敌方回合结束（例如最终首领第 4 回合）。
         for (auto& enemy : enemies_) {
             if (enemy.health > 0 && enemy.platedArmor > 0) {
                 --enemy.platedArmor;
+            }
+            if (enemy.health > 0 && enemy.intangible > 0) {
+                --enemy.intangible;
             }
         }
         if (player_.intangible > 0) {
@@ -712,6 +754,7 @@ const auto intent = currentEnemyIntents_[i];
                     relicCounters_[i] = 0;
                 }
             }
+            resetTurnTemporaryState();
             pile_.draw(5, 10);
             if (pendingDeath_) {
                 player_.health = 0;
@@ -909,6 +952,10 @@ private:
                         enemies_[i].strength = cappedAdd(
                             enemies_[i].strength, action.amount);
                         linkedStrength = action.amount;
+                    } else if (action.kind == EnemyActionKind::DelayApplyStatus &&
+                               action.status == StatusKind::Intangible) {
+                        enemies_[i].intangible = cappedAdd(
+                            enemies_[i].intangible, action.amount);
                     }
                 }
                 if (gaveLinkedBlock && linkedStrength > 0) {
@@ -934,6 +981,11 @@ private:
             if (enemy.delayedStrength > 0) {
                 enemy.strength = cappedAdd(enemy.strength, enemy.delayedStrength);
                 enemy.delayedStrength = 0;
+            }
+            if (enemy.delayedIntangible > 0) {
+                enemy.intangible = cappedAdd(
+                    enemy.intangible, enemy.delayedIntangible);
+                enemy.delayedIntangible = 0;
             }
             if (delayedBlock > 0 && delayedStrength > 0) {
                 enemy.shieldLinkedStrength = delayedStrength;
@@ -963,6 +1015,10 @@ private:
 
         Combatant child = enemies_[index];
         child.block = 0;
+        if (index >= rejectWithHandBonus_.size()) {
+            rejectWithHandBonus_.resize(index + 1, 0);
+        }
+        rejectWithHandBonus_[index] = 0;
 
         auto definition = content::getSmallSlimeDefinition();
         definition.maxHealth = child.health;
@@ -979,6 +1035,7 @@ private:
             enemyPatternPositions_.push_back(0);
             enemyPhaseTwo_.push_back(false);
             currentEnemyIntents_.emplace_back();
+            rejectWithHandBonus_.push_back(0);
             planEnemyIntent(enemies_.size() - 1, false);
         }
     }
@@ -1069,10 +1126,14 @@ private:
                     break;
 
                 case content::RelicEffectKind::DamageAll:
-                    for (std::size_t index = 0; index < enemies_.size(); ++index) {
-                        if (enemies_[index].health <= 0) continue;
-                        dealDamageToEnemy(index, computeDamage(
-                            player_, enemies_[index], effect.amount, true, false));
+                    for (std::size_t j = 0; j < enemies_.size(); ++j) {
+                        if (enemies_[j].health <= 0) continue;
+                        auto& enemy = enemies_[j];
+                        dealPlayerDamageToEnemy(
+                            static_cast<int>(j),
+                            computeDamage(
+                                player_, enemy, effect.amount,
+                                true, false));
                     }
                     break;
 
@@ -1105,7 +1166,7 @@ private:
             const auto* card = content::findCard(permanentDeckIds_[i]);
             if (card && (card->upgradedCost >= 0 || !card->upgradedEffects.empty() ||
                          card->upgradedRetain || card->upgradedEthereal ||
-                         card->losesEtherealOnUpgrade) &&
+                         card->losesEtherealOnUpgrade || card->upgradedInnate) &&
                 (!attackOnly || card->type == CardType::Attack)) {
                 candidates.push_back(i);
             }
@@ -1155,6 +1216,7 @@ private:
         case EffectKind::Damage:
         case EffectKind::DamageAll:
         case EffectKind::ApplyStatus:
+        case EffectKind::RejectWithHand:
             break;
 
         case EffectKind::Block:
@@ -1173,6 +1235,7 @@ private:
         case EffectKind::DelayEnergy:
         case EffectKind::DelayDraw:
         case EffectKind::BoostNextSlash:
+        case EffectKind::BoostNextAttack:
         case EffectKind::ApplyBurn:
         case EffectKind::ApplyDust:
         case EffectKind::DetonateDust:
@@ -1237,6 +1300,19 @@ private:
        effect.condition == EffectCondition::TargetIntentAttack ||
        effect.condition == EffectCondition::TargetIntentNotAttack ||
        effect.condition == EffectCondition::TargetHealthAtLeastPercent;
+    }
+
+    bool onlyAttackInHand(std::size_t handIndex) const
+    {
+        const auto& hand = pile_.getHand();
+        for (std::size_t i = 0; i < hand.size(); ++i) {
+            if (i == handIndex) continue;
+            const Card* definition = content::findCard(hand[i]);
+            if (definition && definition->type == CardType::Attack) {
+                return false;
+            }
+        }
+        return true;
     }
 
     bool liveTarget(int index) const
@@ -1311,16 +1387,21 @@ private:
                    static_cast<std::size_t>(target) <
                        enemies_.size() &&
                    !enemies_[target].intentAttack;
-                   case EffectCondition::TargetHealthAtLeastPercent:
-    if (!liveTarget(target) ||
-        effect.healthPercent < 0 ||
-        effect.healthPercent > 100) {
-        return false;
-    }
-
-    return static_cast<long long>(enemies_[target].health) * 100 >=
-        static_cast<long long>(enemyDefinitions_[target].maxHealth) *
-            effect.healthPercent;
+        case EffectCondition::TargetHealthAtLeastPercent: {
+            if (!liveTarget(target) ||
+                static_cast<std::size_t>(target) >= enemyDefinitions_.size()) {
+                return false;
+            }
+            const int percent = effect.healthPercent > 0
+                ? effect.healthPercent
+                : effect.conditionPercent;
+            if (percent < 0 || percent > 100) {
+                return false;
+            }
+            return static_cast<long long>(enemies_[target].health) * 100 >=
+                static_cast<long long>(enemyDefinitions_[target].maxHealth) *
+                    percent;
+        }
         }
 
         return false;
@@ -1360,20 +1441,26 @@ private:
 
     static void dealDamage(
         Combatant& target,
-        int amount)
+        int amount,
+        bool ignoreBlock = false)
     {
-        const int absorbed =
-            (std::min)(target.block, amount);
-
-        target.block -= absorbed;
-        int remainingDamage = amount - absorbed;
+        int remainingDamage = (std::max)(0, amount);
+        if (!ignoreBlock) {
+            const int absorbed =
+                (std::min)(target.block, remainingDamage);
+            target.block -= absorbed;
+            remainingDamage -= absorbed;
+        }
         if (target.intangible > 0 && remainingDamage > 0) remainingDamage = 1;
         target.health = (std::max)(
             0,
             target.health - remainingDamage);
     }
 
-    void dealDamageToEnemy(std::size_t index, int amount)
+    void dealDamageToEnemy(
+        std::size_t index,
+        int amount,
+        bool ignoreBlock = false)
     {
         if (index >= enemies_.size() || amount <= 0) return;
         auto& target = enemies_[index];
@@ -1383,9 +1470,13 @@ private:
                 const int allowed = (std::max)(
                     0, cap - enemyDamageTakenThisPlayerTurn_[index]);
                 if (allowed <= 0) return;
-                const int absorbed = (std::min)(target.block, amount);
-                const int lifeDamage = (std::min)(amount - absorbed, allowed);
-                target.block -= absorbed;
+                const int absorbed = ignoreBlock
+                    ? 0 : (std::min)(target.block, amount);
+                if (!ignoreBlock) target.block -= absorbed;
+                int lifeDamage = (std::min)(amount - absorbed, allowed);
+                if (target.intangible > 0 && lifeDamage > 0) {
+                    lifeDamage = 1;
+                }
                 target.health = (std::max)(0, target.health - lifeDamage);
                 enemyDamageTakenThisPlayerTurn_[index] += lifeDamage;
                 if (target.block == 0 && target.shieldLinkedStrength > 0) {
@@ -1397,7 +1488,7 @@ private:
             }
         }
         const int before = target.health;
-        dealDamage(target, amount);
+        dealDamage(target, amount, ignoreBlock);
         if (index < enemyDamageTakenThisPlayerTurn_.size()) {
             enemyDamageTakenThisPlayerTurn_[index] +=
                 (std::max)(0, before - target.health);
@@ -1409,10 +1500,11 @@ private:
         }
     }
 
-    static void applyStatus(
+    void applyStatus(
         Combatant& target,
         StatusKind status,
-        int stacks)
+        int stacks,
+        bool fromPlayer = false)
     {
         const bool negative =
             status == StatusKind::Vulnerable ||
@@ -1421,6 +1513,10 @@ private:
         if (negative && stacks > 0 && target.artifact > 0) {
             --target.artifact;
             return;
+        }
+        if (fromPlayer && stacks > 0 &&
+            (status == StatusKind::Burn || status == StatusKind::Dust)) {
+            stacks = cappedAdd(stacks, powerValueSum("kindle"));
         }
         switch (status) {
         case StatusKind::Vulnerable:
@@ -1472,19 +1568,41 @@ private:
 
     void exitStance()
     {
-        if (stance_ == StanceKind::Calm) {
+        const StanceKind previous = stance_;
+        if (previous == StanceKind::Calm) {
             turn_.energy = cappedAdd(turn_.energy, 2);
         }
 
         stance_ = StanceKind::None;
+        if (previous != StanceKind::None) {
+            triggerMentalFortress();
+        }
     }
 
     void enterStance(StanceKind stance)
     {
-        exitStance();
+        const StanceKind previous = stance_;
+        if (stance == previous) {
+            // 同姿态重进不算一次转换；保留原本退出平静给能量的行为。
+            if (previous == StanceKind::Calm) {
+                turn_.energy = cappedAdd(turn_.energy, 2);
+            }
+            if (stance == StanceKind::Divinity) {
+                turn_.energy = cappedAdd(turn_.energy, 3);
+            }
+            return;
+        }
+
+        if (previous == StanceKind::Calm) {
+            turn_.energy = cappedAdd(turn_.energy, 2);
+        }
         stance_ = stance;
         if (stance == StanceKind::Divinity) {
             turn_.energy = cappedAdd(turn_.energy, 3);
+        }
+        triggerMentalFortress();
+        if (stance == StanceKind::Wrath) {
+            triggerMilkDescend();
         }
     }
 
@@ -1523,21 +1641,298 @@ private:
         return targets;
     }
 
+    int powerCount(const std::string& id) const
+    {
+        return static_cast<int>(
+            std::count(powers_.begin(), powers_.end(), id));
+    }
+
+    int powerValueSum(const std::string& id) const
+    {
+        int sum = 0;
+        for (std::size_t i = 0; i < powers_.size(); ++i) {
+            if (powers_[i] == id) {
+                sum = cappedAdd(sum, powerValues_[i]);
+            }
+        }
+        return sum;
+    }
+
+    int randomLiveEnemy()
+    {
+        std::vector<int> alive;
+        for (std::size_t i = 0; i < enemies_.size(); ++i) {
+            if (enemies_[i].health > 0) {
+                alive.push_back(static_cast<int>(i));
+            }
+        }
+        if (alive.empty()) return -1;
+        std::uniform_int_distribution<std::size_t> pick(0, alive.size() - 1);
+        return alive[pick(random_)];
+    }
+
+    int scaleTenShadowsValue(const Card& card, int value) const
+    {
+        if (!hasTag(card, "ten_shadows") ||
+            powerCount("domain_chimera") <= 0) {
+            return value;
+        }
+        return static_cast<int>(std::floor(
+            static_cast<double>(value) * 1.5));
+    }
+
+    int applyActiveSlashMultiplier(int damage) const
+    {
+        if (activeSlashDamageMultiplier_ == 1.0) return damage;
+        return static_cast<int>(std::floor(
+            static_cast<double>(damage) * activeSlashDamageMultiplier_));
+    }
+
+    void applyDustForSlashHit(const Card& card, int enemyIndex)
+    {
+        if (!hasTag(card, "slash")) return;
+        const int dust = powerValueSum("vow_furnace");
+        if (dust <= 0 || !liveTarget(enemyIndex)) return;
+        applyStatus(enemies_[enemyIndex], StatusKind::Dust, dust, true);
+    }
+
+    void triggerMentalFortress()
+    {
+        const int bonus = powerValueSum("mental_fortress");
+        if (bonus <= 0) return;
+        player_.block = cappedAdd(player_.block,
+            (std::max)(0, cappedAdd(bonus, player_.dexterity)));
+    }
+
+    void triggerMilkDescend()
+    {
+        const int drawCount = powerValueSum("milk_descend");
+        if (drawCount > 0) pile_.draw(drawCount, 10);
+    }
+
+    void triggerRejectWithHand(int enemyIndex)
+    {
+        if (enemyIndex < 0 ||
+            static_cast<std::size_t>(enemyIndex) >= rejectWithHandBonus_.size()) {
+            return;
+        }
+        const int bonus = rejectWithHandBonus_[enemyIndex];
+        if (bonus <= 0) return;
+        player_.block = cappedAdd(player_.block,
+            (std::max)(0, cappedAdd(bonus, player_.dexterity)));
+        if (enemies_[enemyIndex].health <= 0) {
+            rejectWithHandBonus_[enemyIndex] = 0;
+        }
+    }
+
+    void dealPlayerDamageToEnemy(
+        int enemyIndex,
+        int amount,
+        bool ignoreBlock = false)
+    {
+        if (!liveTarget(enemyIndex)) return;
+        dealDamageToEnemy(
+            static_cast<std::size_t>(enemyIndex), amount, ignoreBlock);
+        triggerRejectWithHand(enemyIndex);
+    }
+
+    void applyCardDamageToEnemy(
+        const Card& card,
+        const EffectSpec& effect,
+        int enemyIndex)
+    {
+        if (!liveTarget(enemyIndex)) return;
+        auto& enemy = enemies_[enemyIndex];
+        const int baseAmount = (std::max)(0,
+            scaleTenShadowsValue(card, effect.amount) +
+            activeAttackDamageBonus_);
+        int damage = computeDamage(player_, enemy, baseAmount, true, false);
+        damage = applyActiveSlashMultiplier(damage);
+        dealPlayerDamageToEnemy(enemyIndex, damage, effect.ignoreBlock);
+        applyDustForSlashHit(card, enemyIndex);
+    }
+
+    void resetTurnTemporaryState()
+    {
+        slashPlayedThisTurn_ = 0;
+        nextSlashBoost_ = false;
+        rejectWithHandBonus_.assign(enemies_.size(), 0);
+    }
+
+    void triggerPlayerTurnEndPowers()
+    {
+        for (std::size_t i = 0; i < powers_.size(); ++i) {
+            if (i >= powerValues_.size() || i >= powerCounters_.size()) break;
+            const std::string& id = powers_[i];
+            if (id == "ten_dogs") {
+                const int damage = (std::max)(0, powerValues_[i]);
+                for (int hit = 0; hit < 2; ++hit) {
+                    const int target = randomLiveEnemy();
+                    if (target < 0) break;
+                    dealPlayerDamageToEnemy(target, damage);
+                }
+            } else if (id == "ten_elephant") {
+                player_.block = cappedAdd(
+                    player_.block,
+                    (std::max)(0, powerValues_[i]));
+            } else if (id == "ten_nue") {
+                const int damage = (std::max)(0, powerValues_[i]);
+                for (std::size_t j = 0; j < enemies_.size(); ++j) {
+                    if (enemies_[j].health <= 0) continue;
+                    dealPlayerDamageToEnemy(static_cast<int>(j), damage);
+                }
+                ++powerCounters_[i];
+                if (powerCounters_[i] % 2 == 0) {
+                    for (auto& enemy : enemies_) {
+                        if (enemy.health <= 0) continue;
+                        applyStatus(enemy, StatusKind::Vulnerable, 1);
+                    }
+                }
+            }
+        }
+    }
+
+    void executeCard(
+        const Card& card,
+        int selectedTarget,
+        bool isAutoPlay,
+        int xValue = 0)
+    {
+        const bool isSlash = hasTag(card, "slash");
+        const int priorSlashCount = slashPlayedThisTurn_;
+        if (isSlash) ++slashPlayedThisTurn_;
+        if (card.id == "mahoraga") mahoragaPlayedThisBattle_ = true;
+
+        const double previousMultiplier = activeSlashDamageMultiplier_;
+        if (isSlash && nextSlashBoost_) {
+            nextSlashBoost_ = false;
+            activeSlashDamageMultiplier_ = previousMultiplier * 1.5;
+        }
+
+        const bool isAttackCard = card.type == CardType::Attack;
+        const int consumedAttackBonus = isAttackCard ? nextAttackBonus_ : 0;
+        if (isAttackCard) nextAttackBonus_ = 0;
+        const int previousAttackBonus = activeAttackDamageBonus_;
+        activeAttackDamageBonus_ = consumedAttackBonus;
+
+        int executions = 1;
+        if (isSlash) executions += powerCount("vow_slash");
+        if (card.id == "kai_combo" && priorSlashCount > 0) {
+            ++executions;
+        }
+
+        const bool startedCalm = stance_ == StanceKind::Calm;
+        const auto effects = effectiveEffects(card);
+
+        for (int execution = 0; execution < executions; ++execution) {
+            for (const auto& rawEffect : effects) {
+                if (player_.health <= 0) break;
+
+                EffectSpec effect = rawEffect;
+                if (card.isXCost &&
+                    (effect.xMultiplier != 0 || effect.xOffset != 0)) {
+                    const auto scaled = [xValue](int multiplier, int offset) {
+                        const long long value =
+                            static_cast<long long>(multiplier) * xValue + offset;
+                        return static_cast<int>((std::max)(0LL,
+                            (std::min)(1000000LL, value)));
+                    };
+                    if (effect.kind == EffectKind::ApplyStatus) {
+                        effect.statusStacks = scaled(
+                            effect.xMultiplier, effect.xOffset);
+                    } else {
+                        effect.amount = scaled(
+                            effect.xMultiplier, effect.xOffset);
+                    }
+                }
+
+                if (!conditionMatches(effect, selectedTarget, startedCalm)) {
+                    continue;
+                }
+
+                const int repeats =
+                    effect.repeat == RepeatMode::Times
+                        ? effect.times
+                        : effect.repeat == RepeatMode::PerEnemy
+                            ? livingEnemyCount()
+                            : 1;
+
+                for (int i = 0; i < repeats; ++i) {
+                    const bool mayUpgrade = card.id == "lesson_learned" &&
+                        effect.kind == EffectKind::Damage &&
+                        liveTarget(selectedTarget);
+                    applyEffect(card, effect, selectedTarget);
+                    if (mayUpgrade && !liveTarget(selectedTarget)) {
+                        upgradeRandomDeckCard();
+                    }
+                }
+            }
+            if (player_.health <= 0) break;
+        }
+
+        // 伏魔御厨子：手动打出的斩击牌自动带出一张解·斩；
+        // 自动打出的斩击牌不再触发，避免递归。
+        const int shrineCount = powerCount("domain_shrine");
+        if (!isAutoPlay && isSlash && shrineCount > 0 &&
+            player_.health > 0 && livingEnemyCount() > 0) {
+            activeSlashDamageMultiplier_ = previousMultiplier;
+            activeAttackDamageBonus_ = previousAttackBonus;
+            const Card* generated = content::findCard("kai_slash");
+            if (generated) {
+                for (int i = 0; i < shrineCount; ++i) {
+                    if (livingEnemyCount() == 0 || player_.health <= 0) break;
+                    const int autoTarget = liveTarget(selectedTarget)
+                        ? selectedTarget
+                        : randomLiveEnemy();
+                    executeCard(*generated, autoTarget, true);
+                }
+            }
+        }
+
+        // 伏魔御厨子：打出的瞬间自动打出 2 次解和 2 次捌。
+        if (!isAutoPlay && card.id == "domain_shrine" &&
+            player_.health > 0 && livingEnemyCount() > 0) {
+            activeSlashDamageMultiplier_ = previousMultiplier;
+            activeAttackDamageBonus_ = previousAttackBonus;
+            const char* autoCards[4] = {"kai", "hachi", "kai", "hachi"};
+            for (const char* id : autoCards) {
+                if (livingEnemyCount() == 0 || player_.health <= 0) break;
+                const Card* autoCard = content::findCard(id);
+                if (!autoCard) continue;
+                const int autoTarget = liveTarget(selectedTarget)
+                    ? selectedTarget
+                    : randomLiveEnemy();
+                executeCard(*autoCard, autoTarget, true);
+            }
+        }
+
+        // 自动打出的牌同样触发遗物（能量不消耗、不进弃牌堆）。
+        if (isAutoPlay && player_.health > 0) {
+            triggerRelics(content::RelicTrigger::CardPlayed, &card);
+        }
+
+        activeSlashDamageMultiplier_ = previousMultiplier;
+        activeAttackDamageBonus_ = previousAttackBonus;
+    }
+
     void applyEffect(
         const Card& card,
         const EffectSpec& effect,
         int selected)
     {
         switch (effect.kind) {
-        case EffectKind::Block:
+        case EffectKind::Block: {
+            const int baseAmount = scaleTenShadowsValue(card,
+                (std::max)(0, effect.amount));
             player_.block = cappedAdd(
                 player_.block,
                 (std::max)(
                     0,
                     cappedAdd(
-                        effect.amount,
+                        baseAmount,
                         player_.dexterity)));
             return;
+        }
 
         case EffectKind::Draw:
             pile_.draw(effect.amount, 10);
@@ -1564,19 +1959,33 @@ private:
         case EffectKind::ExtraTurn:
             extraTurnRequested_ = true;
             return;
-        case EffectKind::AddPower:
+        case EffectKind::AddPower: {
+            const int value = card.id == "dragon_form"
+                ? 0
+                : scaleTenShadowsValue(card, effect.amount);
             powers_.push_back(card.id);
-            powerValues_.push_back(card.id == "dragon_form" ? 0 : effect.amount);
+            powerValues_.push_back(value);
+            powerCounters_.push_back(0);
+            if (card.id == "vow_slash") {
+                player_.strength = cappedAdd(player_.strength, -1);
+            }
             return;
+        }
         case EffectKind::DamageThenBlockEqual: {
             const auto targets = chooseTargets(effectTarget(card, effect), selected);
             for (int index : targets) {
                 auto& enemy = enemies_[index];
                 const int before = enemy.health;
-                dealDamageToEnemy(static_cast<std::size_t>(index), computeDamage(
-                    player_, enemy, effect.amount, true, false));
+                const int baseAmount = (std::max)(0,
+                    scaleTenShadowsValue(card, effect.amount) +
+                    activeAttackDamageBonus_);
+                int damage = computeDamage(
+                    player_, enemy, baseAmount, true, false);
+                damage = applyActiveSlashMultiplier(damage);
+                dealPlayerDamageToEnemy(index, damage, effect.ignoreBlock);
                 player_.block = cappedAdd(player_.block,
                     (std::max)(0, before - enemy.health));
+                applyDustForSlashHit(card, index);
             }
             return;
         }
@@ -1615,11 +2024,13 @@ private:
             return;
         }
         case EffectKind::DetonateDust:
-            for (auto& enemy : enemies_) {
+            for (std::size_t i = 0; i < enemies_.size(); ++i) {
+                auto& enemy = enemies_[i];
                 if (enemy.health <= 0) continue;
                 const int stacks = static_cast<int>((std::min)(enemy.dust, 500000LL));
-                const std::size_t index = static_cast<std::size_t>(&enemy - enemies_.data());
-                dealDamageToEnemy(index, computeDamage(player_, enemy, stacks * 2, true, false));
+                int damage = computeDamage(player_, enemy, stacks * 2, true, false);
+                damage = applyActiveSlashMultiplier(damage);
+                dealPlayerDamageToEnemy(static_cast<int>(i), damage);
                 enemy.burn = (std::min)(1000000LL, enemy.burn + enemy.dust);
                 enemy.dust = 0;
             }
@@ -1629,14 +2040,31 @@ private:
                 auto& enemy = enemies_[index];
                 const int burn = static_cast<int>((std::min)(enemy.burn, 1000000LL));
                 const int dust = static_cast<int>((std::min)(enemy.dust, 500000LL));
-                dealDamageToEnemy(static_cast<std::size_t>(index),
-                    computeDamage(player_, enemy, burn + dust * 2, true, false));
+                int damage = computeDamage(player_, enemy, burn + dust * 2, true, false);
+                damage = applyActiveSlashMultiplier(damage);
+                dealPlayerDamageToEnemy(index, damage);
                 enemy.burn = 0;
                 enemy.dust = 0;
             }
             return;
         case EffectKind::BoostNextSlash:
-            return; // 第 10 步由宿傩 Power 逻辑消费这个标记。
+            nextSlashBoost_ = true;
+            return;
+        case EffectKind::RejectWithHand:
+            for (int index : chooseTargets(effectTarget(card, effect), selected)) {
+                if (index < 0 ||
+                    static_cast<std::size_t>(index) >= rejectWithHandBonus_.size()) {
+                    continue;
+                }
+                rejectWithHandBonus_[index] = cappedAdd(
+                    rejectWithHandBonus_[index],
+                    (std::max)(0, effect.amount));
+            }
+            return;
+        case EffectKind::BoostNextAttack:
+            nextAttackBonus_ = cappedAdd(
+                nextAttackBonus_, (std::max)(0, effect.amount));
+            return;
         default:
             break;
         }
@@ -1651,37 +2079,32 @@ private:
                     effect.status,
                     effect.statusStacks);
             } else if (effect.kind == EffectKind::Damage) {
+                const int scaledAmount = scaleTenShadowsValue(card, effect.amount);
                 dealDamage(
                     player_,
                     computeDamage(
                         player_,
                         player_,
-                        effect.amount,
+                        scaledAmount,
                         true,
-                        true));
+                        true),
+                    effect.ignoreBlock);
             }
 
             return;
         }
 
         for (int index : chooseTargets(target, selected)) {
-            auto& enemy = enemies_[index];
-
             if (effect.kind == EffectKind::ApplyStatus) {
                 applyStatus(
-                    enemy,
+                    enemies_[index],
                     effect.status,
-                    effect.statusStacks);
+                    effect.statusStacks,
+                    true);
             } else if (
                 effect.kind == EffectKind::Damage ||
                 effect.kind == EffectKind::DamageAll) {
-                dealDamageToEnemy(static_cast<std::size_t>(index),
-                    computeDamage(
-                        player_,
-                        enemy,
-                        effect.amount,
-                        true,
-                        false));
+                applyCardDamageToEnemy(card, effect, index);
             }
         }
     }
@@ -1805,6 +2228,14 @@ private:
     bool pendingDeath_ = false;
     std::vector<std::string> powers_;
     std::vector<int> powerValues_;
+    std::vector<int> powerCounters_;
+    int slashPlayedThisTurn_ = 0;
+    bool nextSlashBoost_ = false;
+    bool mahoragaPlayedThisBattle_ = false;
+    double activeSlashDamageMultiplier_ = 1.0;
+    int nextAttackBonus_ = 0;
+    int activeAttackDamageBonus_ = 0;
+    std::vector<int> rejectWithHandBonus_;
     std::vector<std::string> permanentDeckIds_;
     std::vector<bool> deckUpgraded_;
 

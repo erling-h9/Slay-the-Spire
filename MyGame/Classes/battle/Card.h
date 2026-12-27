@@ -60,15 +60,17 @@ enum class EffectKind {
     ExtraTurn,
     QueueDeath,
     AddPower,
-    Heal, 
-    LoseHealth, 
-    DetonateDust, 
+    Heal,
+    LoseHealth,
+    DetonateDust,
     DetonateBurnAndDust,
-    DelayEnergy, 
-    DelayDraw, 
+    DelayEnergy,
+    DelayDraw,
     BoostNextSlash,
     ApplyBurn,
-    ApplyDust
+    ApplyDust,
+    RejectWithHand,
+    BoostNextAttack
 };
 
 enum class EffectCondition {
@@ -100,6 +102,7 @@ struct EffectSpec {
 
     StanceKind stance = StanceKind::None;
     EffectCondition condition = EffectCondition::None;
+    int conditionPercent = 50;
     RepeatMode repeat = RepeatMode::Once;
 
     // None 表示沿用整张牌的默认目标。

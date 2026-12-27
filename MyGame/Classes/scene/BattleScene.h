@@ -34,7 +34,9 @@ private:
 
     void onCardClicked(int handIndex);
     void onEnemyClicked(int enemyIndex);
-    void playCard(int handIndex, int targetIndex);
+    void playCard(int handIndex, int targetIndex,
+                  const battle::CardPile::CardChoice* chimeraChoice = nullptr);
+    void showChimeraChoice(int handIndex);
     void onEndTurn();
     void resolveEnemyTurn();
     void checkResult();

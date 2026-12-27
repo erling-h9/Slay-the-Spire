@@ -22,7 +22,8 @@ const std::vector<std::string>& milkCards() {
         "prayer", "clear_mind", "indignation", "worship", "roundhouse_kick",
         "wallop", "sands_of_time", "blasphemy", "ragnarok", "scrawl",
         "vault", "dragon_form", "devotion", "brilliance", "lesson_learned",
-        "tantrum"
+        "tantrum", "milk_descend", "mental_fortress", "reject_with_hand",
+        "signature_move", "flame_mark"
     };
     return ids;
 }
@@ -236,7 +237,7 @@ namespace {
 
 const std::vector<CompendiumScene::CharacterEntry>& entries() {
     static const std::vector<CompendiumScene::CharacterEntry> list = {
-        {"milk_dragon", "奶龙", "art/characters/milk_dragon.png", 26},
+        {"milk_dragon", "奶龙", "art/characters/milk_dragon.png", 31},
         {"sukuna", "两面宿傩", "art/characters/sukuna.png", 25}
     };
     return list;
