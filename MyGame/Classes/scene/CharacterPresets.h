@@ -1,6 +1,7 @@
 #pragma once
 
 #include <string>
+#include <random>
 #include <vector>
 
 #include "cocos2d.h"
@@ -70,7 +71,7 @@ inline const std::vector<EnemyPreset>& demoEncounter() {
     return enemies;
 }
 
-inline const std::vector<EnemyPreset>& encounterForBattle(int battleIndex) {
+inline std::vector<EnemyPreset> encounterForBattle(int battleIndex) {
     // 普通战只轮换 B/A 已定义的普通怪物：
     // 小啃兽（成对出现）、故障机器人、史莱姆、潮湿海螺、下水道蚌、普通小怪。
     static const std::vector<std::vector<EnemyPreset>> encounters = {
@@ -82,19 +83,24 @@ inline const std::vector<EnemyPreset>& encounterForBattle(int battleIndex) {
         {{"sewer_clam", "art/enemies/crab.png"}},
         {{"brute", "art/enemies/diver.png"}}
     };
-    const size_t index = static_cast<size_t>((battleIndex < 0 ? 0 : battleIndex) % encounters.size());
-    return encounters[index];
+    // 每次进入房间都重新随机抽取一组，battleIndex 只用于让不同战斗的种子不同。
+    std::random_device device;
+    std::mt19937 random(device() ^ static_cast<unsigned int>(battleIndex + 1));
+    std::uniform_int_distribution<size_t> pick(0, encounters.size() - 1);
+    return encounters[pick(random)];
 }
 
-inline const std::vector<EnemyPreset>& eliteEncounterForBattle(int battleIndex) {
+inline std::vector<EnemyPreset> eliteEncounterForBattle(int battleIndex) {
     // 精英战只从 B 设计的三个精英中轮换：鬼祟珊瑚群、戒律钟僧、异鸟。
     static const std::vector<std::vector<EnemyPreset>> encounters = {
         {{"eerie_coral", "art/enemies/crab.png"}},
         {{"bell_monk", "art/enemies/diver.png"}},
         {{"strange_bird", "art/enemies/diver.png"}}
     };
-    const size_t index = static_cast<size_t>((battleIndex < 0 ? 0 : battleIndex) % encounters.size());
-    return encounters[index];
+    std::random_device device;
+    std::mt19937 random(device() ^ static_cast<unsigned int>(battleIndex + 1));
+    std::uniform_int_distribution<size_t> pick(0, encounters.size() - 1);
+    return encounters[pick(random)];
 }
 
 inline std::string enemyPortrait(const std::string& id) {

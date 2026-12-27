@@ -190,7 +190,7 @@ bool BattleScene::startModel() {
             : "boss_bear";
         enemyDefs.push_back(enemyDefinitionFor(bossId));
     } else {
-        const auto& encounter = progress.pendingElite
+        const auto encounter = progress.pendingElite
             ? eliteEncounterForBattle(progress.battlesFought)
             : encounterForBattle(progress.battlesFought);
         for (const auto& enemy : encounter) {
