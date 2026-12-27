@@ -70,6 +70,12 @@ public:
             if (!card || !validCard(*card)) {
                 return false;
             }
+
+            // 角色专属牌不能混入其他角色的牌组；空归属表示通用基础牌。
+            if (!card->characterId.empty() &&
+                card->characterId != run.characterId) {
+                return false;
+            }
         }
 
         // 按 ID 查遗物定义，不再只允许 milk_egg。
@@ -264,7 +270,8 @@ public:
         }
         const auto effects = effectiveEffects(card);
         for (const auto& effect : effects) {
-            if (needsSingleTarget(card, effect) &&
+            if (targetIndex >= 0 &&
+                needsSingleTarget(card, effect) &&
                 !liveTarget(targetIndex)) {
                 return false;
             }
@@ -353,6 +360,23 @@ public:
     const std::vector<EnemyIntentSpec>& getEnemyIntents() const
     {
         return currentEnemyIntents_;
+    }
+
+    // 界面显示意图用：返回该敌人当前 buff、玩家易伤/姿态和防御条件都计算后的单段伤害。
+    int previewEnemyAttackDamage(std::size_t enemyIndex,
+                                 const EnemyAction& action) const
+    {
+        if (enemyIndex >= enemies_.size() ||
+            enemies_[enemyIndex].health <= 0) {
+            return 0;
+        }
+        int amount = action.amount;
+        if (action.playerBlockThreshold >= 0 &&
+            player_.block >= action.playerBlockThreshold) {
+            amount = action.alternativeAmount;
+        }
+        return computeDamage(enemies_[enemyIndex], player_, amount,
+                             false, true);
     }
 
     bool setEnemyIntent(std::size_t index, bool attacking, int damage)
@@ -1162,16 +1186,21 @@ private:
                    static_cast<std::size_t>(target) <
                        enemies_.size() &&
                    !enemies_[target].intentAttack;
-                   case EffectCondition::TargetHealthAtLeastPercent:
-    if (!liveTarget(target) ||
-        effect.healthPercent < 0 ||
-        effect.healthPercent > 100) {
-        return false;
-    }
-
-    return static_cast<long long>(enemies_[target].health) * 100 >=
-        static_cast<long long>(enemyDefinitions_[target].maxHealth) *
-            effect.healthPercent;
+        case EffectCondition::TargetHealthAtLeastPercent: {
+            if (!liveTarget(target) ||
+                static_cast<std::size_t>(target) >= enemyDefinitions_.size()) {
+                return false;
+            }
+            const int percent = effect.healthPercent > 0
+                ? effect.healthPercent
+                : effect.conditionPercent;
+            if (percent < 0 || percent > 100) {
+                return false;
+            }
+            return static_cast<long long>(enemies_[target].health) * 100 >=
+                static_cast<long long>(enemyDefinitions_[target].maxHealth) *
+                    percent;
+        }
         }
 
         return false;

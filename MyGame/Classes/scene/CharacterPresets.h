@@ -39,17 +39,17 @@ inline const std::vector<CharacterPreset>& characterPresets() {
             cocos2d::Color4F(0.95f, 0.80f, 0.42f, 1.0f)
         },
         {
-            "frost_dragon",
-            "霜龙",
-            "连击与护甲的猎手",
-            "用连击压制敌人，用护甲拖到对手露出破绽。",
-            "art/characters/frost_dragon.png",
-            64,
-            {"strike", "strike", "strike", "strike",
-             "defend", "defend", "defend",
-             "milk_combo", "glance", "prostration", "crescendo"},
-            {},
-            cocos2d::Color4F(0.52f, 0.78f, 1.0f, 1.0f)
+            "sukuna",
+            "两面宿傩",
+            "诅咒之王",
+            "以斩击、火焰与领域压制对手，牌组专属宿傩牌。",
+            "art/characters/sukuna.png",
+            80,
+            {"strike", "strike", "strike", "strike", "strike",
+             "defend", "defend", "defend", "defend", "defend",
+             "kai", "hachi"},
+            {"sukuna_finger"},
+            cocos2d::Color4F(0.88f, 0.22f, 0.20f, 1.0f)
         }
     };
     return presets;
@@ -64,21 +64,36 @@ inline const CharacterPreset* findCharacterPreset(const std::string& id) {
 
 inline const std::vector<EnemyPreset>& demoEncounter() {
     static const std::vector<EnemyPreset> enemies = {
-        {"brute", "art/enemies/brute.png"},
+        {"brute", "art/enemies/diver.png"},
         {"big_slime", "art/enemies/big_slime.png"}
     };
     return enemies;
 }
 
+inline const std::vector<EnemyPreset>& encounterForBattle(int battleIndex) {
+    // 单怪规则：一场战斗只出现一个敌人，按场次在两种普通敌人之间轮换。
+    static const std::vector<std::vector<EnemyPreset>> encounters = {
+        {{"brute", "art/enemies/diver.png"}},
+        {{"wet_conch", "art/enemies/crab.png"}}
+    };
+    const size_t index = static_cast<size_t>((battleIndex < 0 ? 0 : battleIndex) % encounters.size());
+    return encounters[index];
+}
+
 inline std::string enemyPortrait(const std::string& id) {
     static const std::vector<EnemyPreset> portraits = {
-        {"brute", "art/enemies/brute.png"},
+        {"brute", "art/enemies/diver.png"},
         {"big_slime", "art/enemies/big_slime.png"},
         {"small_slime", "art/enemies/small_slime.png"},
-        {"centipede", "art/enemies/centipede.png"},
-        {"werewolf", "art/enemies/werewolf.png"},
+        {"wet_conch", "art/enemies/crab.png"},
         {"diver", "art/enemies/diver.png"},
-        {"squid", "art/enemies/squid.png"}
+        {"squid", "art/enemies/squid.png"},
+        {"whale", "art/enemies/whale.png"},
+        {"angler", "art/enemies/angler.png"},
+        {"cultist", "art/enemies/cultist.png"},
+        {"jelly", "art/enemies/jelly.png"},
+        {"plant", "art/enemies/plant.png"},
+        {"crab", "art/enemies/crab.png"}
     };
     for (const auto& entry : portraits) {
         if (entry.id == id) return entry.portrait;

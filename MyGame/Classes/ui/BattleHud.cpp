@@ -2,6 +2,7 @@
 
 #include <algorithm>
 
+#include "content/RelicDefinition.h"
 #include "ui/Theme.h"
 #include "ui/UiButton.h"
 
@@ -180,11 +181,8 @@ void BattleHud::setRelics(const std::vector<std::string>& relicIds) {
     std::string text;
     for (size_t i = 0; i < relicIds.size(); ++i) {
         if (i > 0) text += "、";
-        if (relicIds[i] == "milk_egg") text += "奶蛋";
-        else if (relicIds[i] == "milk_locket") text += "奶龙吊坠";
-        else if (relicIds[i] == "letter_opener") text += "信封刀";
-        else if (relicIds[i] == "orichalcum") text += "奥利哈刚";
-        else text += relicIds[i];
+        const content::RelicDefinition* relic = content::findRelic(relicIds[i]);
+        text += relic != nullptr ? relic->name : relicIds[i];
     }
     _relicLabel->setString(text);
 }
@@ -214,6 +212,16 @@ void BattleHud::setPowers(const std::vector<std::string>& powers) {
         else if (id == "devotion") text += "虔信";
         else if (id == "milk_descend") text += "奶龙下山";
         else if (id == "mental_fortress") text += "心灵壁垒";
+        else if (id == "domain_shrine") text += "伏魔御厨子";
+        else if (id == "domain_chimera") text += "嵌合暗翳庭";
+        else if (id == "ten_dogs") text += "十影·玉犬";
+        else if (id == "ten_elephant") text += "十影·满象";
+        else if (id == "ten_nue") text += "十影·鵺";
+        else if (id == "ten_agito") text += "十影·颚吐";
+        else if (id == "vow_furnace") text += "束缚·灶";
+        else if (id == "kindle") text += "燃火";
+        else if (id == "vow_slash") text += "束缚·斩击";
+        else if (id == "mahoraga") text += "魔虚罗";
         else text += id;
     }
     _powersLabel->setVisible(true);

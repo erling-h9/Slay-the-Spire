@@ -68,6 +68,7 @@ battle::Card makeMilkEggCard()
     card.type = battle::CardType::Skill;
     card.retain = true;
     card.exhaust = true;
+
     card.effects.push_back(
         makeEffect(battle::EffectKind::GainEnergy, 1));
 
@@ -1254,11 +1255,13 @@ battle::Card makeFlameMark()
     return card;
 }
 
+
 } // namespace
 
 const std::vector<battle::Card>& getAllCards()
 {
-    static const std::vector<battle::Card> cards = {
+    static const std::vector<battle::Card> cards = [] {
+        std::vector<battle::Card> list = {
         [] {
             battle::Card card{"strike", "打击", 1, 6, 0};
             auto effect = makeEffect(battle::EffectKind::Damage, 9);
@@ -1299,7 +1302,7 @@ const std::vector<battle::Card>& getAllCards()
         makeBrilliance(),
         makeLessonLearned(),
         makeTantrum(),
-         makeKai(),
+        makeKai(),
         makeHachi(),
         makeHachiSpiderweb(),
         makeKaiSlash(),
@@ -1329,7 +1332,37 @@ const std::vector<battle::Card>& getAllCards()
         makeRejectWithHand(),
         makeSignatureMove(),
         makeFlameMark()
-    };
+        };
+
+        // 基础打击/防御为通用基础牌，且不能进入战后奖励。
+        for (battle::Card& card : list) {
+            if (card.id == "strike" || card.id == "defend") {
+                card.characterId.clear();
+                card.rarity = battle::CardRarity::Starter;
+            } else if (card.characterId.empty()) {
+                card.characterId = "milk_dragon";
+            }
+        }
+        // 宿傩专属牌：标记归属，供 UI 专属牌池过滤与战斗校验使用。
+        for (battle::Card& card : list) {
+            if (card.id == "kai" || card.id == "hachi" ||
+                card.id == "hachi_spiderweb" || card.id == "kai_slash" ||
+                card.id == "kai_combo" || card.id == "chant_scale_reversal" ||
+                card.id == "chant_meteor" || card.id == "ignite" ||
+                card.id == "combust" || card.id == "reverse_technique" ||
+                card.id == "dust_explosion" || card.id == "furnace_open" ||
+                card.id == "mahoraga" || card.id == "ten_agito" ||
+                card.id == "ten_dogs" || card.id == "ten_elephant" ||
+                card.id == "vow_furnace" || card.id == "kindle" ||
+                card.id == "ten_nue" || card.id == "shoot_fire" ||
+                card.id == "vow_slash" || card.id == "domain_chimera" ||
+                card.id == "domain_shrine" || card.id == "world_slash" ||
+                card.id == "vow_start") {
+                card.characterId = "sukuna";
+            }
+        }
+        return list;
+    }();
 
     return cards;
 }

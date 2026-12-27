@@ -37,9 +37,10 @@ float enemyX(int index, int count) {
 battle::EntityDefinition enemyDefinitionFor(const std::string& id) {
     if (id == "brute") {
         battle::EntityDefinition def = content::getBruteDefinition();
-        def.name = "负塔战象";
+        def.name = "深渊潜水者";
         return def;
     }
+    if (id == "wet_conch") return content::getWetConchDefinition();
     if (id == "big_slime") return content::getBigSlimeDefinition();
     if (id == "small_slime") return content::getSmallSlimeDefinition();
     battle::EntityDefinition fallback;
@@ -101,6 +102,30 @@ void BattleScene::buildBackground() {
     addChild(shade, -60);
 }
 
+void BattleScene::switchToDomainBackground() {
+    if (_domainActive) return;
+    _domainActive = true;
+
+    Sprite* domain = Art::cover("art/battle/bg_shrine.jpg", _visible);
+    if (domain != nullptr) {
+        domain->setOpacity(0);
+        addChild(domain, -89);
+        domain->runAction(FadeIn::create(0.35f));
+    }
+
+    Label* label = Theme::labelOutline("领域展开 · 伏魔御厨子", 36.0f, Theme::GOLD_LIGHT,
+                                       Color4F(0.0f, 0.0f, 0.0f, 0.92f), 3);
+    label->setPosition(P(640.0f, 360.0f));
+    label->setOpacity(0);
+    label->setScale(1.35f);
+    label->runAction(Sequence::create(
+        FadeIn::create(0.20f),
+        DelayTime::create(1.05f),
+        FadeOut::create(0.45f),
+        RemoveSelf::create(), nullptr));
+    addChild(label, 80);
+}
+
 bool BattleScene::startModel() {
     const CharacterPreset* preset = findCharacterPreset(_characterId);
     if (preset == nullptr) return false;
@@ -111,6 +136,10 @@ bool BattleScene::startModel() {
         _run.maxHealth = progress.maxHealth;
         _run.playerHealth = progress.health;
         _run.deckCardIds = progress.deck;
+        _run.deckCardUpgraded = progress.upgraded;
+        if (_run.deckCardUpgraded.size() != _run.deckCardIds.size()) {
+            _run.deckCardUpgraded.assign(_run.deckCardIds.size(), false);
+        }
         _run.relicIds = progress.relics;
         _run.gold = progress.gold;
     } else {
@@ -119,11 +148,13 @@ bool BattleScene::startModel() {
         _run.maxHealth = preset->maxHealth;
         _run.playerHealth = preset->maxHealth;
         _run.deckCardIds = preset->deck;
+        _run.deckCardUpgraded.assign(preset->deck.size(), false);
         _run.relicIds = preset->relics;
     }
 
     std::vector<battle::EntityDefinition> enemyDefs;
-    for (const auto& enemy : demoEncounter()) {
+    const auto& encounter = encounterForBattle(progress.battlesFought);
+    for (const auto& enemy : encounter) {
         enemyDefs.push_back(enemyDefinitionFor(enemy.id));
     }
 
@@ -244,9 +275,10 @@ void BattleScene::rebuildHand() {
         const battle::Card* definition = content::findCard(hand[i]);
         if (definition == nullptr) continue;
 
-        const int actualCost = (std::max)(0, definition->cost +
-            _battle.getCardPile().getHandCostDelta(i));
-        const bool playable = canAct && turn.energy >= actualCost;
+        const int actualCost = (std::max)(0,
+            _battle.getHandCardCost(static_cast<std::size_t>(i)));
+        const bool playable = canAct &&
+            _battle.canPlayCardFromHand(static_cast<std::size_t>(i), -1);
         CardView* view = CardView::create(*definition, static_cast<int>(i),
                                           [this](int index) { onCardClicked(index); });
         view->setActualCost(actualCost);
@@ -322,6 +354,10 @@ EntityViewData BattleScene::makePlayerData() const {
     if (player.vulnerable > 0) data.statuses.push_back({battle::StatusKind::Vulnerable, player.vulnerable});
     if (player.weak > 0) data.statuses.push_back({battle::StatusKind::Weak, player.weak});
     if (player.poison > 0) data.statuses.push_back({battle::StatusKind::Poison, player.poison});
+    if (player.intangible > 0) data.statuses.push_back({battle::StatusKind::Intangible, player.intangible});
+    if (player.platedArmor > 0) data.statuses.push_back({battle::StatusKind::PlatedArmor, player.platedArmor});
+    if (player.burn > 0) data.statuses.push_back({battle::StatusKind::Burn, static_cast<int>(player.burn)});
+    if (player.dust > 0) data.statuses.push_back({battle::StatusKind::Dust, static_cast<int>(player.dust)});
     return data;
 }
 
@@ -344,22 +380,35 @@ EntityViewData BattleScene::makeEnemyData(std::size_t index) const {
     if (enemy.vulnerable > 0) data.statuses.push_back({battle::StatusKind::Vulnerable, enemy.vulnerable});
     if (enemy.weak > 0) data.statuses.push_back({battle::StatusKind::Weak, enemy.weak});
     if (enemy.poison > 0) data.statuses.push_back({battle::StatusKind::Poison, enemy.poison});
+    if (enemy.burn > 0) data.statuses.push_back({battle::StatusKind::Burn, static_cast<int>(enemy.burn)});
+    if (enemy.dust > 0) data.statuses.push_back({battle::StatusKind::Dust, static_cast<int>(enemy.dust)});
+    if (enemy.platedArmor > 0) data.statuses.push_back({battle::StatusKind::PlatedArmor, enemy.platedArmor});
+    if (enemy.intangible > 0) data.statuses.push_back({battle::StatusKind::Intangible, enemy.intangible});
 
     data.intent.valid = enemy.health > 0;
     if (index < intents.size()) {
         const battle::EnemyIntentSpec& intent = intents[index];
         int total = 0;
         bool attacking = false;
+        std::string damageText;
         for (const auto& action : intent.actions) {
-            if (action.kind == battle::EnemyActionKind::Attack) {
-                attacking = true;
-                total += action.amount * (std::max)(1, action.hits);
+            if (action.kind != battle::EnemyActionKind::Attack) continue;
+            attacking = true;
+            const int hits = (std::max)(1, action.hits);
+            const int perHit = _battle.previewEnemyAttackDamage(index, action);
+            total += perHit * hits;
+            if (!damageText.empty()) damageText += " + ";
+            damageText += std::to_string(perHit);
+            if (hits > 1) {
+                damageText += "×" + std::to_string(hits);
             }
         }
         data.intent.attacking = attacking;
         data.intent.damage = total;
         data.intent.text = intent.name.empty() ? (attacking ? "攻击" : "行动") : intent.name;
-        if (attacking && total > 0) data.intent.text += " " + std::to_string(total);
+        if (attacking && !damageText.empty()) {
+            data.intent.text += " " + damageText;
+        }
     } else {
         data.intent.attacking = enemy.intentAttack;
         data.intent.damage = enemy.attackDamage;
@@ -383,10 +432,15 @@ void BattleScene::onCardClicked(int handIndex) {
     const battle::Card* card = content::findCard(hand[handIndex]);
     if (card == nullptr) return;
 
-    const int actualCost = (std::max)(0, card->cost +
-        _battle.getCardPile().getHandCostDelta(static_cast<size_t>(handIndex)));
+    const int actualCost = (std::max)(0,
+        _battle.getHandCardCost(static_cast<std::size_t>(handIndex)));
     if (_battle.getTurnState().energy < actualCost) {
         Toast::show(this, "能量不足");
+        return;
+    }
+    if (!_battle.canPlayCardFromHand(
+            static_cast<std::size_t>(handIndex), -1)) {
+        Toast::show(this, "现在不能打出这张牌");
         return;
     }
 
@@ -410,7 +464,8 @@ void BattleScene::onEnemyClicked(int enemyIndex) {
     playCard(_selectedHand, enemyIndex);
 }
 
-void BattleScene::playCard(int handIndex, int targetIndex) {
+void BattleScene::playCard(int handIndex, int targetIndex,
+                           const battle::CardPile::CardChoice* chimeraChoice) {
     if (_resolving) return;
     if (_battle.getTurnState().phase != battle::BattlePhase::PlayerTurn) {
         Toast::show(this, "现在不是你的回合");
@@ -431,6 +486,12 @@ void BattleScene::playCard(int handIndex, int targetIndex) {
         return;
     }
 
+    if (card->id == "domain_chimera" && chimeraChoice == nullptr &&
+        !_battle.getChimeraChoices().empty()) {
+        showChimeraChoice(handIndex);
+        return;
+    }
+
     const std::string name = card->name;
     std::vector<int> enemyHpBefore;
     for (const auto& enemy : _battle.getEnemies()) enemyHpBefore.push_back(enemy.health);
@@ -438,12 +499,17 @@ void BattleScene::playCard(int handIndex, int targetIndex) {
     const int playerBlockBefore = _battle.getPlayer().block;
     const battle::StanceKind stanceBefore = _battle.getStance();
 
-    const battle::PlayCardResult result = _battle.playCardFromHand(handIndex, targetIndex);
+    const battle::PlayCardResult result =
+        _battle.playCardFromHand(handIndex, targetIndex, chimeraChoice);
     switch (result) {
         case battle::PlayCardResult::Success: {
             _selectedHand = -1;
             appendLog("你打出【" + name + "】");
             refresh();
+
+            if (card->id == "domain_shrine") {
+                switchToDomainBackground();
+            }
 
             if (card->type == battle::CardType::Attack && _playerView != nullptr) {
                 _playerView->playAttackLunge();
@@ -510,6 +576,59 @@ void BattleScene::playCard(int handIndex, int targetIndex) {
             Toast::show(this, "这张牌无法打出");
             break;
     }
+}
+
+void BattleScene::showChimeraChoice(int handIndex) {
+    const auto choices = _battle.getChimeraChoices();
+    if (choices.empty()) return;
+
+    Node* overlay = Node::create();
+    overlay->setPosition(Vec2::ZERO);
+    addChild(overlay, 110);
+
+    DrawNode* shade = DrawNode::create();
+    shade->drawSolidRect(Vec2(0.0f, 0.0f), Vec2(_visible.width, _visible.height),
+                         Color4F(0.0f, 0.0f, 0.0f, 0.78f));
+    overlay->addChild(shade, 0);
+
+    auto blocker = EventListenerTouchOneByOne::create();
+    blocker->setSwallowTouches(true);
+    blocker->onTouchBegan = [](Touch*, Event*) { return true; };
+    getEventDispatcher()->addEventListenerWithSceneGraphPriority(blocker, overlay);
+
+    Label* title = Theme::labelOutline("嵌合暗翳庭 · 选择一张十影牌",
+                                       32.0f, Theme::GOLD,
+                                       Color4F(0.0f, 0.0f, 0.0f, 0.9f), 2);
+    title->setPosition(P(640.0f, 630.0f));
+    overlay->addChild(title, 3);
+
+    Label* subtitle = Theme::label("选中的牌加入手牌，并在本回合可以免费打出。",
+                                   15.0f, Theme::TEXT_DIM);
+    subtitle->setPosition(P(640.0f, 590.0f));
+    overlay->addChild(subtitle, 3);
+
+    const int count = static_cast<int>(choices.size());
+    const float spacing = (std::min)(230.0f, 1080.0f / static_cast<float>((std::max)(1, count)));
+    const float startX = 640.0f - spacing * static_cast<float>(count - 1) * 0.5f;
+    for (int i = 0; i < count; ++i) {
+        const battle::Card* def = content::findCard(choices[static_cast<std::size_t>(i)].id);
+        if (def == nullptr) continue;
+        const battle::CardPile::CardChoice choice = choices[static_cast<std::size_t>(i)];
+        CardView* view = CardView::create(*def, i,
+            [this, overlay, handIndex, choice](int) {
+                overlay->removeFromParent();
+                playCard(handIndex, -1, &choice);
+            });
+        view->setScale(0.86f);
+        view->setBasePosition(P(startX + spacing * static_cast<float>(i), 380.0f));
+        overlay->addChild(view, 4);
+    }
+
+    UiButton* cancel = UiButton::create("取消", Size(140.0f, 44.0f),
+                                        UiButton::Style::Ghost,
+                                        [overlay]() { overlay->removeFromParent(); });
+    cancel->setPosition(P(640.0f, 110.0f));
+    overlay->addChild(cancel, 5);
 }
 
 void BattleScene::onEndTurn() {
@@ -580,8 +699,13 @@ void BattleScene::checkResult() {
     progress.maxHealth = _run.maxHealth;
     progress.health = _run.playerHealth;
     progress.deck = _run.deckCardIds;
+    progress.upgraded = _run.deckCardUpgraded;
+    if (progress.upgraded.size() != progress.deck.size()) {
+        progress.upgraded.resize(progress.deck.size(), false);
+    }
     progress.relics = _run.relicIds;
     progress.gold = _run.gold;
+    progress.battlesFought += 1;
 
     if (won) appendLog("战斗胜利！");
     else appendLog("你倒下了……");
@@ -593,9 +717,11 @@ void BattleScene::checkResult() {
 
 void BattleScene::showReward() {
     std::vector<const battle::Card*> pool;
+    const std::string& characterId = runProgress().characterId;
     for (const auto& card : content::getAllCards()) {
         if (card.rarity == battle::CardRarity::Starter) continue;
-        if (card.id == "milk_egg_card") continue;
+        if (card.id == "milk_egg_card" || card.id == "strike" || card.id == "defend") continue;
+        if (!card.characterId.empty() && card.characterId != characterId) continue;
         pool.push_back(&card);
     }
     std::mt19937 rng(static_cast<unsigned>(std::time(nullptr)));
@@ -627,6 +753,7 @@ void BattleScene::showReward() {
                                           [this, cardId](int) {
                                               RunProgress& progress = runProgress();
                                               progress.deck.push_back(cardId);
+                                              progress.upgraded.push_back(false);
                                               _run.deckCardIds.push_back(cardId);
                                               appendLog("获得奖励牌：" + cardId);
                                               SceneRouter::get().gotoMap();

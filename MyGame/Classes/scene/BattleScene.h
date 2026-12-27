@@ -20,6 +20,7 @@ public:
 
 private:
     void buildBackground();
+    void switchToDomainBackground();
     bool startModel();
     void buildViews();
     void buildHud();
@@ -33,7 +34,9 @@ private:
 
     void onCardClicked(int handIndex);
     void onEnemyClicked(int enemyIndex);
-    void playCard(int handIndex, int targetIndex);
+    void playCard(int handIndex, int targetIndex,
+                  const battle::CardPile::CardChoice* chimeraChoice = nullptr);
+    void showChimeraChoice(int handIndex);
     void onEndTurn();
     void resolveEnemyTurn();
     void checkResult();
@@ -58,4 +61,5 @@ private:
     int _selectedHand = -1;
     bool _resolving = false;
     bool _resultShown = false;
+    bool _domainActive = false;
 };

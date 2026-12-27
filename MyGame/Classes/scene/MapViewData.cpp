@@ -1,6 +1,10 @@
-﻿#include "scene/MapViewData.h"
+#include "scene/MapViewData.h"
 
+#include <algorithm>
+#include <cmath>
+#include <random>
 #include <utility>
+#include <vector>
 
 #include "ui/Theme.h"
 
@@ -18,45 +22,122 @@ const MapNodeData* MapViewData::find(int id) const {
 MapViewData MapViewData::demoChapter1() {
     MapViewData data;
     data.chapterTitle = "第一章 · 高塔底层";
-    data.chapterSubtitle = "沿金色虚线向上攀爬，节点内容在战斗后揭晓";
-    data.startPos = Vec2(640.0f, 88.0f);
-    data.startNext = {0, 1};
+    data.chapterSubtitle = "16 层多路线地图；滚轮上下查看，选择路线攀向首领";
+    data.startPos = Vec2(640.0f, 80.0f);
+    data.routeLength = 16;
 
-    auto add = [&data](int id, MapNodeType type, float x, float y, std::vector<int> next) {
-        MapNodeData node;
-        node.id = id;
-        node.type = type;
-        node.pos = Vec2(x, y);
-        node.next = std::move(next);
-        data.nodes.push_back(node);
+    // 固定随机种子：每次回到地图时同一套路线不会变化，但节点位置和特殊牌类型不规则。
+    std::mt19937 rng(20261227u);
+    const int kBranchLayers = 15;
+    // 前 15 层每层 2~4 个节点，最后一层是首领；任何路线都要走满 16 个节点。
+    const int kCounts[kBranchLayers] = {3, 2, 4, 3, 2, 3, 4, 2, 3, 4, 3, 2, 3, 4, 2};
+
+    // 每 5 层为一组：每组随机挑三层分别放宝箱、火焰、精英，其余为普通战斗。
+    // 这样三个 5 层区间都各有宝箱和火焰，又不会集中在同一层。
+    std::vector<MapNodeType> special(kBranchLayers, MapNodeType::Battle);
+    for (int base = 0; base < kBranchLayers; base += 5) {
+        std::vector<int> picks = {base, base + 1, base + 2, base + 3, base + 4};
+        std::shuffle(picks.begin(), picks.end(), rng);
+        special[picks[0]] = MapNodeType::Treasure;
+        special[picks[1]] = MapNodeType::Rest;
+        special[picks[2]] = MapNodeType::Elite;
+    }
+
+    static const float kLanes2[2] = {360.0f, 920.0f};
+    static const float kLanes3[3] = {220.0f, 640.0f, 1060.0f};
+    static const float kLanes4[4] = {190.0f, 510.0f, 790.0f, 1090.0f};
+    std::vector<std::vector<int>> layerIds(kBranchLayers);
+
+    for (int layer = 0; layer < kBranchLayers; ++layer) {
+        const int count = kCounts[layer];
+        std::vector<float> lanes;
+        if (count == 2) lanes.assign(kLanes2, kLanes2 + 2);
+        else if (count == 3) lanes.assign(kLanes3, kLanes3 + 3);
+        else lanes.assign(kLanes4, kLanes4 + 4);
+        std::shuffle(lanes.begin(), lanes.end(), rng);
+
+        for (int k = 0; k < count; ++k) {
+            MapNodeData node;
+            node.id = static_cast<int>(data.nodes.size());
+            node.type = MapNodeType::Battle;
+            // 每层横向、纵向都错开一点，避免整齐的网格感。
+            float x = lanes[k] + static_cast<float>(static_cast<int>(rng() % 41) - 20);
+            float y = 160.0f + layer * 130.0f +
+                      static_cast<float>(static_cast<int>(rng() % 25) - 12);
+            x = (std::max)(130.0f, (std::min)(1150.0f, x));
+            node.pos = Vec2(x, y);
+            data.nodes.push_back(node);
+            layerIds[layer].push_back(node.id);
+        }
+
+        if (special[layer] != MapNodeType::Battle) {
+            const int pick = static_cast<int>(rng() % count);
+            const int id = layerIds[layer][pick];
+            data.nodes[id].type = special[layer];
+        }
+    }
+
+    MapNodeData boss;
+    boss.id = static_cast<int>(data.nodes.size());
+    boss.type = MapNodeType::Boss;
+    boss.pos = Vec2(640.0f, 160.0f + 15.0f * 130.0f);
+    data.nodes.push_back(boss);
+    const int bossId = boss.id;
+
+    data.startNext = layerIds[0];
+
+    auto addEdge = [&data](int from, int to) {
+        std::vector<int>& next = data.nodes[from].next;
+        if (std::find(next.begin(), next.end(), to) == next.end()) {
+            next.push_back(to);
+        }
     };
 
-    // 第一层：两场普通战
-    add(0, MapNodeType::Battle, 500.0f, 162.0f, {2, 3});
-    add(1, MapNodeType::Battle, 780.0f, 162.0f, {3, 4});
+    // 每层节点连向下一层最近的 2 个节点，并保证下一层每个节点都有入口。
+    for (int layer = 0; layer < kBranchLayers - 1; ++layer) {
+        const std::vector<int>& prevIds = layerIds[layer];
+        const std::vector<int>& nextIds = layerIds[layer + 1];
 
-    // 第二层：战斗 / 休息 / 战斗
-    add(2, MapNodeType::Battle, 400.0f, 238.0f, {5, 6});
-    add(3, MapNodeType::Rest, 640.0f, 238.0f, {6});
-    add(4, MapNodeType::Battle, 880.0f, 238.0f, {6, 7});
+        for (int prevId : prevIds) {
+            std::vector<int> order = nextIds;
+            const float px = data.nodes[prevId].pos.x;
+            std::sort(order.begin(), order.end(), [&data, px](int a, int b) {
+                const float da = std::fabs(data.nodes[a].pos.x - px);
+                const float db = std::fabs(data.nodes[b].pos.x - px);
+                return da < db;
+            });
+            const int take = (std::min)(2, static_cast<int>(order.size()));
+            for (int k = 0; k < take; ++k) {
+                addEdge(prevId, order[k]);
+            }
+        }
 
-    // 第三层：精英 / 宝箱 / 战斗
-    add(5, MapNodeType::Elite, 470.0f, 314.0f, {8, 9});
-    add(6, MapNodeType::Treasure, 640.0f, 314.0f, {9});
-    add(7, MapNodeType::Battle, 810.0f, 314.0f, {9, 10});
+        for (int nextId : nextIds) {
+            bool hasIncoming = false;
+            for (int prevId : prevIds) {
+                const std::vector<int>& next = data.nodes[prevId].next;
+                if (std::find(next.begin(), next.end(), nextId) != next.end()) {
+                    hasIncoming = true;
+                    break;
+                }
+            }
+            if (!hasIncoming && !prevIds.empty()) {
+                int nearest = prevIds[0];
+                for (int prevId : prevIds) {
+                    const float d = std::fabs(data.nodes[prevId].pos.x -
+                                              data.nodes[nextId].pos.x);
+                    const float best = std::fabs(data.nodes[nearest].pos.x -
+                                                 data.nodes[nextId].pos.x);
+                    if (d < best) nearest = prevId;
+                }
+                addEdge(nearest, nextId);
+            }
+        }
+    }
 
-    // 第四层：战斗 / 休息 / 战斗
-    add(8, MapNodeType::Battle, 400.0f, 390.0f, {11, 12});
-    add(9, MapNodeType::Rest, 640.0f, 390.0f, {12});
-    add(10, MapNodeType::Battle, 880.0f, 390.0f, {12, 13});
-
-    // 第五层：战斗 / 宝箱 / 战斗
-    add(11, MapNodeType::Battle, 400.0f, 466.0f, {14});
-    add(12, MapNodeType::Treasure, 640.0f, 466.0f, {14});
-    add(13, MapNodeType::Battle, 880.0f, 466.0f, {14});
-
-    // 首领
-    add(14, MapNodeType::Boss, 640.0f, 575.0f, {});
+    for (int id : layerIds[kBranchLayers - 1]) {
+        addEdge(id, bossId);
+    }
 
     return data;
 }
@@ -104,7 +185,7 @@ const char* mapNodeDescription(MapNodeType type) {
         case MapNodeType::Treasure:
             return "宝箱：获得遗物或金币";
         case MapNodeType::Boss:
-            return "首领：六火守卫，击败后通关本章";
+            return "首领：本章最终敌人，击败后通关本章";
     }
     return "";
 }

@@ -60,12 +60,12 @@ enum class EffectKind {
     ExtraTurn,
     QueueDeath,
     AddPower,
-    Heal, 
-    LoseHealth, 
-    DetonateDust, 
+    Heal,
+    LoseHealth,
+    DetonateDust,
     DetonateBurnAndDust,
-    DelayEnergy, 
-    DelayDraw, 
+    DelayEnergy,
+    DelayDraw,
     BoostNextSlash,
     ApplyBurn,
     ApplyDust,
@@ -102,6 +102,7 @@ struct EffectSpec {
 
     StanceKind stance = StanceKind::None;
     EffectCondition condition = EffectCondition::None;
+    int conditionPercent = 50;
     RepeatMode repeat = RepeatMode::Once;
 
     // None 表示沿用整张牌的默认目标。
@@ -146,6 +147,9 @@ struct Card {
     bool innate = false;
     bool upgradedInnate = false;
     bool isXCost = false;
+
+    // 空字符串表示通用牌（如基础打击/防御）；其余牌仅属于对应角色。
+    std::string characterId;
 };
 inline bool hasTag(const Card& card, const std::string& tag)
 {

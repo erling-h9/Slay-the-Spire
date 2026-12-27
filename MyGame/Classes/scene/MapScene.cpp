@@ -8,6 +8,7 @@
 #include "scene/RunProgress.h"
 #include "scene/SceneRouter.h"
 #include "app/SettingsLayer.h"
+#include "content/RelicDefinition.h"
 #include "ui/Art.h"
 #include "ui/Theme.h"
 #include "ui/Toast.h"
@@ -20,6 +21,21 @@ namespace {
 const float kTopBarHeight = 56.0f;
 const float kBottomBarHeight = 54.0f;
 const float kInfoY = 646.0f;
+const float kRelicX = 492.0f;
+const float kRelicSpacing = 28.0f;
+
+const char* relicIconPath(const std::string& id) {
+    if (id == "milk_egg") return "art/relics/milk_egg.png";
+    if (id == "milk_locket") return "art/relics/milk_locket.png";
+    if (id == "letter_opener") return "art/relics/letter_opener.png";
+    if (id == "orichalcum") return "art/relics/orichalcum.png";
+    if (id == "vajra") return "art/relics/vajra.png";
+    if (id == "lantern") return "art/relics/lantern.png";
+    if (id == "sukuna_finger") return "art/relics/sukuna_finger.png";
+    if (id == "test_attack_energy") return "art/relics/vajra.png";
+    if (id == "test_empty_hand_block") return "art/relics/orichalcum.png";
+    return "art/relics/letter_opener.png";
+}
 
 float nodeRadius(MapNodeType type) {
     return type == MapNodeType::Boss ? 55.0f : 34.0f;
@@ -48,6 +64,15 @@ bool MapScene::init() {
     }
 
     _map = MapViewData::demoChapter1();
+    float contentTop = 0.0f;
+    for (const MapNodeData& node : _map.nodes) {
+        contentTop = (std::max)(contentTop, node.pos.y + nodeRadius(node.type));
+    }
+    _minScroll = (std::min)(0.0f, (_visible.height - kTopBarHeight) - (contentTop + 40.0f));
+
+    RunProgress& progress = runProgress();
+    for (int id : progress.mapVisited) _visited.insert(id);
+    _current = progress.mapCurrent;
 
     if (Sprite* background = Art::cover("art/map/bg_map.png", _visible)) {
         addChild(background, -90);
@@ -75,8 +100,10 @@ bool MapScene::init() {
     buildMarker();
     buildTopBar();
     buildBottomBar();
+    buildRelicTooltip();
     refreshStates();
     refreshMarker(false);
+    scrollToCurrent();
     setInfoText(_map.chapterSubtitle);
 
     auto touchListener = EventListenerTouchOneByOne::create();
@@ -88,7 +115,8 @@ bool MapScene::init() {
             if (view->state() != MapNodeView::State::Reachable) {
                 continue;
             }
-            if (location.distance(view->getPosition()) <= view->radius() + 12.0f) {
+            const Vec2 center = view->convertToWorldSpace(Vec2::ZERO);
+            if (location.distance(center) <= view->radius() + 12.0f) {
                 onNodeClicked(view->nodeId());
                 break;
             }
@@ -99,6 +127,10 @@ bool MapScene::init() {
     auto mouseListener = EventListenerMouse::create();
     mouseListener->onMouseMove = [this](EventMouse* event) {
         // 3.17 的 getLocation() 会把已经翻转过的 y 再翻一次，这里必须用 getLocationInView()
+        updateHover(event->getLocationInView());
+    };
+    mouseListener->onMouseScroll = [this](EventMouse* event) {
+        scrollBy(event->getScrollY());
         updateHover(event->getLocationInView());
     };
     getEventDispatcher()->addEventListenerWithSceneGraphPriority(mouseListener, this);
@@ -167,7 +199,8 @@ void MapScene::buildTopBar() {
     title->setPosition(P(640.0f, top - 26.0f));
     addChild(title, 10);
 
-    _progress = Theme::label("已走 0 / " + std::to_string(_map.nodes.size()), 12.0f, Theme::TEXT_DIM);
+    const int routeLength = _map.routeLength > 0 ? _map.routeLength : static_cast<int>(_map.nodes.size());
+    _progress = Theme::label("已走 0 / " + std::to_string(routeLength), 12.0f, Theme::TEXT_DIM);
     _progress->setAnchorPoint(Vec2(0.0f, 0.5f));
     _progress->setPosition(P(146.0f, top - 28.0f));
     addChild(_progress, 10);
@@ -228,7 +261,7 @@ void MapScene::buildBottomBar() {
 
     UiButton* deck = UiButton::create("牌组 " + std::to_string(progress.deck.size()),
                                       Size(104.0f, 32.0f), UiButton::Style::Ghost, []() {
-        Toast::show(Director::getInstance()->getRunningScene(), "牌组查看将在 W3 接入");
+        SceneRouter::get().gotoDeck();
     });
     deck->setPosition(P(372.0f, 27.0f));
     addChild(deck, 10);
@@ -239,16 +272,27 @@ void MapScene::buildBottomBar() {
     relicCaption->setPosition(P(448.0f, 27.0f));
     addChild(relicCaption, 10);
 
+    _relicIds = progress.relics;
+    const int slotCount = (std::max)(3, static_cast<int>(_relicIds.size()));
     DrawNode* slots = DrawNode::create();
-    for (int i = 0; i < 3; ++i) {
-        const Vec2 center = P(492.0f + i * 26.0f, 27.0f);
+    for (int i = 0; i < slotCount; ++i) {
+        const Vec2 center = P(kRelicX + i * kRelicSpacing, 27.0f);
         slots->drawSolidCircle(center, 11.0f, 0.0f, 24, Theme::withAlpha(Theme::GOLD, 0.25f));
         slots->drawSolidCircle(center, 9.0f, 0.0f, 24, Color4F(0.09f, 0.08f, 0.06f, 1.0f));
         slots->drawLine(Vec2(center.x - 4.0f, center.y), Vec2(center.x + 4.0f, center.y), Theme::TEXT_FAINT);
     }
     addChild(slots, 10);
 
-    Label* hint = Theme::label("演示地图 · 待接入 B 的 MapDef", 12.0f, Theme::TEXT_FAINT);
+    for (size_t i = 0; i < _relicIds.size(); ++i) {
+        if (Sprite* icon = Art::sprite(relicIconPath(_relicIds[i]))) {
+            const Size size = icon->getContentSize();
+            icon->setScale(23.0f / (std::max)(1.0f, size.width));
+            icon->setPosition(P(kRelicX + static_cast<float>(i) * kRelicSpacing, 27.0f));
+            addChild(icon, 11);
+        }
+    }
+
+    Label* hint = Theme::label("滚轮上下查看地图 · 点击金色虚线节点前进", 12.0f, Theme::TEXT_FAINT);
     hint->setAnchorPoint(Vec2(1.0f, 0.5f));
     hint->setPosition(P(1256.0f, 27.0f));
     addChild(hint, 10);
@@ -268,8 +312,9 @@ void MapScene::refreshStates() {
     }
 
     if (_progress != nullptr) {
+        const int routeLength = _map.routeLength > 0 ? _map.routeLength : static_cast<int>(_map.nodes.size());
         _progress->setString("已走 " + std::to_string(_visited.size()) + " / " +
-                             std::to_string(_map.nodes.size()));
+                             std::to_string(routeLength));
     }
 
     buildEdges();
@@ -320,6 +365,25 @@ void MapScene::buildEdges() {
     }
 }
 
+void MapScene::scrollBy(float wheelDelta) {
+    if (_mapLayer == nullptr) return;
+    // GLFW 向上滚动时 scrollY 为负：向上滚应让地图内容向下移动，露出更高节点。
+    _scrollY = (std::max)(_minScroll, (std::min)(0.0f, _scrollY + wheelDelta * 70.0f));
+    _mapLayer->setPositionY(_scrollY);
+}
+
+void MapScene::scrollToCurrent() {
+    if (_mapLayer == nullptr) return;
+    float targetY = _map.startPos.y;
+    if (_current >= 0) {
+        if (const MapNodeData* node = _map.find(_current)) {
+            targetY = node->pos.y + nodeRadius(node->type) + 30.0f;
+        }
+    }
+    _scrollY = (std::max)(_minScroll, (std::min)(0.0f, 360.0f - targetY));
+    _mapLayer->setPositionY(_scrollY);
+}
+
 void MapScene::refreshMarker(bool animated) {
     if (_marker == nullptr) {
         return;
@@ -350,10 +414,12 @@ void MapScene::onNodeClicked(int nodeId) {
 
     _visited.insert(nodeId);
     _current = nodeId;
+    RunProgress& progress = runProgress();
+    progress.mapVisited.assign(_visited.begin(), _visited.end());
+    progress.mapCurrent = _current;
     refreshStates();
     refreshMarker(true);
 
-    std::string message;
     switch (node->type) {
         case MapNodeType::Battle:
         case MapNodeType::Elite:
@@ -367,13 +433,12 @@ void MapScene::onNodeClicked(int nodeId) {
             return;
         }
         case MapNodeType::Rest:
-            message = "到达休息处 · 回血面板待接入";
-            break;
+            SceneRouter::get().gotoRest();
+            return;
         case MapNodeType::Treasure:
-            message = "打开宝箱 · 奖励面板待接入";
-            break;
+            SceneRouter::get().gotoTreasure();
+            return;
     }
-    Toast::show(this, message, 2.2f);
     setInfoText(mapNodeDescription(node->type));
 }
 
@@ -403,10 +468,65 @@ void MapScene::setInfoText(const std::string& text) {
     _info->setString(text);
 }
 
+void MapScene::buildRelicTooltip() {
+    _relicTip = Node::create();
+    _relicTip->setPosition(P(620.0f, 128.0f));
+    addChild(_relicTip, 200);
+
+    Node* panel = Theme::panel(Size(380.0f, 116.0f), 14.0f,
+                               Color4F(0.05f, 0.055f, 0.07f, 0.97f),
+                               Theme::withAlpha(Theme::GOLD, 0.55f), 2.0f);
+    _relicTip->addChild(panel, 0);
+
+    _relicTipName = Theme::label("", 18.0f, Theme::GOLD_LIGHT);
+    _relicTipName->setPosition(Vec2(0.0f, 30.0f));
+    _relicTip->addChild(_relicTipName, 1);
+
+    _relicTipDesc = Theme::label("", 13.0f, Theme::TEXT_MAIN);
+    _relicTipDesc->setWidth(330.0f);
+    _relicTipDesc->setAlignment(TextHAlignment::CENTER);
+    _relicTipDesc->setPosition(Vec2(0.0f, -14.0f));
+    _relicTip->addChild(_relicTipDesc, 1);
+
+    _relicTip->setVisible(false);
+}
+
+void MapScene::showRelicTooltip(int index) {
+    if (_relicTip == nullptr || index < 0 ||
+        index >= static_cast<int>(_relicIds.size())) {
+        hideRelicTooltip();
+        return;
+    }
+    const content::RelicDefinition* relic = content::findRelic(_relicIds[index]);
+    _relicTipName->setString(relic != nullptr ? relic->name : _relicIds[index]);
+    _relicTipDesc->setString(relic != nullptr ? relic->description : "");
+    _relicTip->setVisible(true);
+}
+
+void MapScene::hideRelicTooltip() {
+    if (_relicTip != nullptr) {
+        _relicTip->setVisible(false);
+    }
+}
+
 void MapScene::updateHover(const Vec2& worldPos) {
+    for (size_t i = 0; i < _relicIds.size(); ++i) {
+        const Vec2 center = P(kRelicX + static_cast<float>(i) * kRelicSpacing, 27.0f);
+        if (worldPos.distance(center) <= 14.0f) {
+            showRelicTooltip(static_cast<int>(i));
+            for (MapNodeView* view : _views) {
+                view->setHovered(false);
+            }
+            _hovered = -1;
+            return;
+        }
+    }
+    hideRelicTooltip();
+
     int hovered = -1;
     for (MapNodeView* view : _views) {
-        if (worldPos.distance(view->getPosition()) <= view->radius() + 8.0f) {
+        const Vec2 center = view->convertToWorldSpace(Vec2::ZERO);
+        if (worldPos.distance(center) <= view->radius() + 8.0f) {
             hovered = view->nodeId();
             break;
         }

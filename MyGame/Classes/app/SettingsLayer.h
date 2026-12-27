@@ -8,8 +8,6 @@ public:
     static void playClick();
     bool init() override;
 private:
-    void changeVolume(int step);
     void updateLabels();
-    cocos2d::Label* volume_ = nullptr;
     cocos2d::Label* mode_ = nullptr;
 };
