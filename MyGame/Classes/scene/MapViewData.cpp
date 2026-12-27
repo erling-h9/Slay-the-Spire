@@ -32,15 +32,31 @@ MapViewData MapViewData::demoChapter1() {
     // 前 15 层每层 2~4 个节点，最后一层是首领；任何路线都要走满 16 个节点。
     const int kCounts[kBranchLayers] = {3, 2, 4, 3, 2, 3, 4, 2, 3, 4, 3, 2, 3, 4, 2};
 
-    // 每 5 层为一组：每组随机挑三层分别放宝箱、火焰、精英，其余为普通战斗。
-    // 这样三个 5 层区间都各有宝箱和火焰，又不会集中在同一层。
+    // 每 5 层为一组：每组随机挑两个非精英层放宝箱和火焰，其余为普通战斗。
+    // 精英层按 3~5 层间隔随机抽取，整层标注，保证每条路线都会遇到精英。
     std::vector<MapNodeType> special(kBranchLayers, MapNodeType::Battle);
+    static const int kElitePatterns[][3] = {
+        {3, 7, 11},
+        {3, 7, 12},
+        {3, 8, 12},
+        {4, 8, 12},
+        {4, 9, 12}
+    };
+    const auto& elitePattern = kElitePatterns[rng() % 5];
+    for (int layer : elitePattern) {
+        special[layer] = MapNodeType::Elite;
+    }
+
     for (int base = 0; base < kBranchLayers; base += 5) {
-        std::vector<int> picks = {base, base + 1, base + 2, base + 3, base + 4};
-        std::shuffle(picks.begin(), picks.end(), rng);
-        special[picks[0]] = MapNodeType::Treasure;
-        special[picks[1]] = MapNodeType::Rest;
-        special[picks[2]] = MapNodeType::Elite;
+        std::vector<int> candidates;
+        for (int layer = base; layer < base + 5 && layer < kBranchLayers; ++layer) {
+            if (special[layer] == MapNodeType::Battle) candidates.push_back(layer);
+        }
+        std::shuffle(candidates.begin(), candidates.end(), rng);
+        if (candidates.size() >= 2) {
+            special[candidates[0]] = MapNodeType::Treasure;
+            special[candidates[1]] = MapNodeType::Rest;
+        }
     }
 
     static const float kLanes2[2] = {360.0f, 920.0f};
@@ -70,7 +86,12 @@ MapViewData MapViewData::demoChapter1() {
             layerIds[layer].push_back(node.id);
         }
 
-        if (special[layer] != MapNodeType::Battle) {
+        if (special[layer] == MapNodeType::Elite) {
+            // 整层精英：不管走哪条路，都会在 3~5 个节点内遇到精英。
+            for (int id : layerIds[layer]) {
+                data.nodes[id].type = MapNodeType::Elite;
+            }
+        } else if (special[layer] != MapNodeType::Battle) {
             const int pick = static_cast<int>(rng() % count);
             const int id = layerIds[layer][pick];
             data.nodes[id].type = special[layer];

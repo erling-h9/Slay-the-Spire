@@ -157,4 +157,17 @@ inline bool effectiveInnate(const Card& card, bool upgraded)
 {
     return card.innate || (upgraded && card.upgradedInnate);
 }
+
+/// 返回升级后的展示/结算用卡牌数据（不影响原卡牌定义）。
+inline Card upgradedCard(const Card& base)
+{
+    Card card = base;
+    if (base.upgradedCost >= 0) card.cost = base.upgradedCost;
+    if (!base.upgradedEffects.empty()) card.effects = base.upgradedEffects;
+    card.retain = base.retain || base.upgradedRetain;
+    card.ethereal = !base.losesEtherealOnUpgrade && (base.ethereal || base.upgradedEthereal);
+    // 描述必须按升级后的数值重新生成，不能沿用卡面上的旧文字。
+    card.description.clear();
+    return card;
+}
 } // namespace battle

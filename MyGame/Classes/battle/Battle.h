@@ -236,6 +236,12 @@ public:
         return (std::max)(0, card.cost + pile_.getHandCostDelta(handIndex));
     }
 
+    bool isHandCardUpgraded(std::size_t handIndex) const
+    {
+        const CardPile::InstanceId instance = pile_.getHandInstance(handIndex);
+        return instance < deckUpgraded_.size() && deckUpgraded_[instance];
+    }
+
     std::vector<CardPile::CardChoice> getChimeraChoices() const
     {
         if (turn_.phase != BattlePhase::PlayerTurn || isFinished() || resolving_)

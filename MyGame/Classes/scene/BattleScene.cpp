@@ -298,11 +298,12 @@ void BattleScene::rebuildHand() {
         const battle::Card* definition = content::findCard(hand[i]);
         if (definition == nullptr) continue;
 
-        const int actualCost = (std::max)(0, definition->cost +
-            _battle.getCardPile().getHandCostDelta(i));
+        const int actualCost = _battle.getHandCardCost(i);
         const bool playable = canAct && turn.energy >= actualCost;
+        const bool upgraded = _battle.isHandCardUpgraded(i);
         CardView* view = CardView::create(*definition, static_cast<int>(i),
-                                          [this](int index) { onCardClicked(index); });
+                                          [this](int index) { onCardClicked(index); },
+                                          upgraded);
         view->setActualCost(actualCost);
         view->setPlayable(playable);
         _handLayer->addChild(view);

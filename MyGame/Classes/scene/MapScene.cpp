@@ -39,7 +39,9 @@ const char* relicIconPath(const std::string& id) {
 }
 
 float nodeRadius(MapNodeType type) {
-    return type == MapNodeType::Boss ? 55.0f : 34.0f;
+    if (type == MapNodeType::Boss) return 55.0f;
+    if (type == MapNodeType::Elite) return 38.0f;
+    return 34.0f;
 }
 
 Vec2 shrink(Vec2 from, Vec2 to, float fromRadius, float toRadius) {

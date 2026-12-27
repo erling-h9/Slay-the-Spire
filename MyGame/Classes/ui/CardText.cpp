@@ -90,6 +90,27 @@ std::string describeEffect(const Card& card, const EffectSpec& e) {
         case EffectKind::LoseHealth:
             out << "失去 " << e.amount << " 生命";
             break;
+        case EffectKind::DetonateDust:
+            out << "引爆粉尘，每层造成 2 伤害";
+            break;
+        case EffectKind::DetonateBurnAndDust:
+            out << "引爆灼烧与粉尘";
+            break;
+        case EffectKind::DelayEnergy:
+            out << "下回合获得 " << e.amount << " 能量";
+            break;
+        case EffectKind::DelayDraw:
+            out << "下回合抽 " << e.amount << " 张";
+            break;
+        case EffectKind::BoostNextSlash:
+            out << "下一张斩击牌额外打出一次";
+            break;
+        case EffectKind::ApplyBurn:
+            out << "给予 " << e.amount << " 层灼烧";
+            break;
+        case EffectKind::ApplyDust:
+            out << "给予 " << e.amount << " 层粉尘";
+            break;
     }
 
     return prefix + out.str();

@@ -3,6 +3,7 @@
 #include <algorithm>
 
 #include "ui/Art.h"
+#include "ui/CardText.h"
 #include "ui/Theme.h"
 
 USING_NS_CC;
@@ -18,9 +19,10 @@ const Size& CardView::cardSize() {
 }
 
 CardView* CardView::create(const battle::Card& card, int handIndex,
-                           const std::function<void(int)>& onClick) {
+                           const std::function<void(int)>& onClick,
+                           bool upgraded) {
     CardView* view = new (std::nothrow) CardView();
-    if (view != nullptr && view->init(card, handIndex, onClick)) {
+    if (view != nullptr && view->init(card, handIndex, onClick, upgraded)) {
         view->autorelease();
         return view;
     }
@@ -29,10 +31,12 @@ CardView* CardView::create(const battle::Card& card, int handIndex,
 }
 
 bool CardView::init(const battle::Card& card, int handIndex,
-                    const std::function<void(int)>& onClick) {
+                    const std::function<void(int)>& onClick, bool upgraded) {
     if (!Node::init()) return false;
 
-    _card = card;
+    _card = upgraded ? battle::upgradedCard(card) : card;
+    _upgraded = upgraded;
+    _faceCost = card.cost;
     _handIndex = handIndex;
     _onClick = onClick;
     setContentSize(kCardSize);
@@ -68,6 +72,11 @@ bool CardView::init(const battle::Card& card, int handIndex,
     _costLabel->setPosition(Vec2(-59.0f, 126.0f));
     _costLabel->setVisible(false);
     addChild(_costLabel, 6);
+
+    buildUpgradedOverlay();
+    if (_upgraded) {
+        setActualCost(_card.cost);
+    }
 
     auto touchListener = EventListenerTouchOneByOne::create();
     touchListener->setSwallowTouches(true);
@@ -105,14 +114,14 @@ void CardView::setPlayable(bool playable) {
 
 void CardView::setActualCost(int cost) {
     _actualCost = cost;
-    const bool show = cost >= 0 && cost != _card.cost;
+    const bool show = cost >= 0 && cost != _faceCost;
     if (_costOverlay != nullptr) _costOverlay->setVisible(show);
     if (_costLabel != nullptr) {
         _costLabel->setVisible(show);
         if (show) {
             _costLabel->setString(std::to_string(cost));
-            _costLabel->setColor(cost < _card.cost ? Color3B(160, 240, 170)
-                                                   : Color3B(255, 170, 150));
+            _costLabel->setColor(cost < _faceCost ? Color3B(160, 240, 170)
+                                                  : Color3B(255, 170, 150));
         }
     }
 }
@@ -146,6 +155,38 @@ bool CardView::hitTest(const Vec2& worldPos) const {
     const Vec2 local = convertToNodeSpace(worldPos);
     return Rect(-kCardSize.width * 0.5f, -kCardSize.height * 0.5f,
                 kCardSize.width, kCardSize.height).containsPoint(local);
+}
+
+void CardView::buildUpgradedOverlay() {
+    if (!_upgraded) return;
+
+    // 原卡面里的描述是烘焙在图片里的，升级后需要盖住旧文字并画上新数值。
+    _upgradePanel = DrawNode::create();
+    Theme::drawRoundedRect(_upgradePanel, Rect(-65.0f, -115.0f, 130.0f, 50.0f),
+                           5.0f, Color4F(0.035f, 0.035f, 0.045f, 0.97f));
+    _upgradePanel->drawRect(Vec2(-61.0f, -111.0f), Vec2(61.0f, -69.0f),
+                            Color4F(0.64f, 0.49f, 0.26f, 0.85f));
+    addChild(_upgradePanel, 3);
+
+    std::string description = CardText::describe(_card);
+    if (description.empty()) description = "已升级";
+
+    float fontSize = 11.0f;
+    if (description.size() > 42) fontSize = 9.0f;
+    else if (description.size() > 30) fontSize = 10.0f;
+
+    _upgradeDesc = Theme::label(description, fontSize, Theme::TEXT_MAIN);
+    _upgradeDesc->setWidth(116.0f);
+    _upgradeDesc->setAlignment(TextHAlignment::CENTER);
+    _upgradeDesc->setLineHeight(fontSize + 2.0f);
+    _upgradeDesc->setPosition(Vec2(0.0f, -89.0f));
+    addChild(_upgradeDesc, 4);
+
+    _upgradeBadge = Theme::labelOutline("已升级", 12.0f,
+                                        Color4F(0.64f, 0.98f, 0.72f, 1.0f),
+                                        Color4F(0.0f, 0.0f, 0.0f, 0.95f), 2);
+    _upgradeBadge->setPosition(Vec2(39.0f, 115.0f));
+    addChild(_upgradeBadge, 7);
 }
 
 void CardView::redraw() {
