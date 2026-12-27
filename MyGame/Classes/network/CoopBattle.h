@@ -25,7 +25,6 @@ private:
     void copyEnemyState(std::size_t source, std::size_t destination);
     void refresh(RoomState& state) const;
     void appendLog(RoomState& state, const std::string& line) const;
-    void applyHeroPassive(std::size_t player, int hero);
     bool isRunning(const RoomState& state, int player,
                    std::string& error) const;
 

@@ -194,7 +194,7 @@ bool BattleScene::startModel() {
         if (progress.pendingBoss) {
             enemyIds.push_back(preset->id == "sukuna" ? "boss_gojo" : "boss_bear");
         } else {
-            const auto& encounter = progress.pendingElite
+            const auto encounter = progress.pendingElite
                 ? eliteEncounterForBattle(progress.battlesFought)
                 : encounterForBattle(progress.battlesFought);
             for (const auto& enemy : encounter) {

@@ -2147,12 +2147,16 @@ private:
         sukunaRewardsProcessed_ = true;
 
         const int oldCount = sukunaFingerCount_;
-        int gained = 0;
+        // 按“每场战斗”计数：普通战 +1、精英战 +2、Boss 战 +3。
+        // 同一场出现多只敌人（如两只小啃兽、大史莱姆分裂）不重复计数。
+        int gained = 1;
         for (const auto& definition : enemyDefinitions_) {
-            switch (definition.rank) {
-            case EnemyRank::Normal: gained += 1; break;
-            case EnemyRank::Elite: gained += 2; break;
-            case EnemyRank::Boss: gained += 3; break;
+            if (definition.rank == EnemyRank::Boss) {
+                gained = 3;
+                break;
+            }
+            if (definition.rank == EnemyRank::Elite) {
+                gained = 2;
             }
         }
         sukunaFingerCount_ = cappedAdd(sukunaFingerCount_, gained);

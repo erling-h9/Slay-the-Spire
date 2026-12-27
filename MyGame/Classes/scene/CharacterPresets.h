@@ -71,7 +71,7 @@ inline const std::vector<EnemyPreset>& demoEncounter() {
     return enemies;
 }
 
-inline const std::vector<EnemyPreset>& encounterForBattle(int) {
+inline std::vector<EnemyPreset> encounterForBattle(int battleIndex) {
     // 普通战只轮换 B/A 已定义的普通怪物：
     // 小啃兽（成对出现）、故障机器人、史莱姆、潮湿海螺、下水道蚌、普通小怪。
     static const std::vector<std::vector<EnemyPreset>> encounters = {
@@ -83,23 +83,24 @@ inline const std::vector<EnemyPreset>& encounterForBattle(int) {
         {{"sewer_clam", "art/enemies/jelly.png"}},
         {{"brute", "art/enemies/diver.png"}}
     };
-    // 每个节点重新随机刷新，但普通怪只从普通池抽取。
-    static std::mt19937 rng(std::random_device{}());
-    std::uniform_int_distribution<std::size_t> pick(0, encounters.size() - 1);
-    return encounters[pick(rng)];
+    // 每次进入房间都重新随机抽取一组，battleIndex 只用于让不同战斗的种子不同。
+    std::random_device device;
+    std::mt19937 random(device() ^ static_cast<unsigned int>(battleIndex + 1));
+    std::uniform_int_distribution<size_t> pick(0, encounters.size() - 1);
+    return encounters[pick(random)];
 }
 
-inline const std::vector<EnemyPreset>& eliteEncounterForBattle(int) {
+inline std::vector<EnemyPreset> eliteEncounterForBattle(int battleIndex) {
     // 精英战只从 B 设计的三个精英中轮换：鬼祟珊瑚群、戒律钟僧、异鸟。
     static const std::vector<std::vector<EnemyPreset>> encounters = {
         {{"eerie_coral", "art/enemies/plant.png"}},
         {{"bell_monk", "art/enemies/cultist.png"}},
         {{"strange_bird", "art/enemies/angler.png"}}
     };
-    // 每个节点重新随机刷新，但精英怪只从精英池抽取。
-    static std::mt19937 rng(std::random_device{}());
-    std::uniform_int_distribution<std::size_t> pick(0, encounters.size() - 1);
-    return encounters[pick(rng)];
+    std::random_device device;
+    std::mt19937 random(device() ^ static_cast<unsigned int>(battleIndex + 1));
+    std::uniform_int_distribution<size_t> pick(0, encounters.size() - 1);
+    return encounters[pick(random)];
 }
 
 inline std::string enemyPortrait(const std::string& id) {
