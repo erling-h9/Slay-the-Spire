@@ -588,7 +588,6 @@ battle::Card makeTantrum()
     return card;
 }
 
-// 宿傩初始牌：解与捌（当前使用现有引擎可表达的伤害/条件）。
 battle::Card makeKai()
 {
     battle::Card card;
@@ -598,17 +597,20 @@ battle::Card makeKai()
     card.type = battle::CardType::Attack;
     card.target = battle::CardTarget::SingleEnemy;
     card.rarity = battle::CardRarity::Starter;
+    card.tags = {"slash"};
     card.characterId = "sukuna";
+
     auto hit = makeEffect(battle::EffectKind::Damage, 2);
     hit.repeat = battle::RepeatMode::Times;
     hit.times = 4;
-    card.effects.push_back(hit);
-    auto upgradedHit = hit;
-    upgradedHit.amount = 3;
-    card.upgradedEffects.push_back(upgradedHit);
+    hit.target = battle::CardTarget::SingleEnemy;
+    card.effects = {hit};
+
+    hit.amount = 3;
+    card.upgradedEffects = {hit};
+
     return card;
 }
-
 battle::Card makeHachi()
 {
     battle::Card card;
@@ -618,21 +620,26 @@ battle::Card makeHachi()
     card.type = battle::CardType::Attack;
     card.target = battle::CardTarget::SingleEnemy;
     card.rarity = battle::CardRarity::Starter;
+    card.tags = {"slash"};
     card.characterId = "sukuna";
-    card.effects.push_back(makeEffect(battle::EffectKind::Damage, 10));
-    auto bonus = makeEffect(battle::EffectKind::Damage, 4);
-    bonus.condition = battle::EffectCondition::TargetHealthAtLeastPercent;
-    bonus.conditionPercent = 50;
-    card.effects.push_back(bonus);
-    auto upgraded = makeEffect(battle::EffectKind::Damage, 12);
-    auto upgradedBonus = makeEffect(battle::EffectKind::Damage, 6);
-    upgradedBonus.condition = battle::EffectCondition::TargetHealthAtLeastPercent;
-    upgradedBonus.conditionPercent = 50;
-    card.upgradedEffects.push_back(upgraded);
-    card.upgradedEffects.push_back(upgradedBonus);
+
+    auto firstHit = makeEffect(battle::EffectKind::Damage, 10);
+    firstHit.target = battle::CardTarget::SingleEnemy;
+
+    auto bonusHit = makeEffect(battle::EffectKind::Damage, 4);
+    bonusHit.target = battle::CardTarget::SingleEnemy;
+    bonusHit.condition =
+        battle::EffectCondition::TargetHealthAtLeastPercent;
+    bonusHit.healthPercent = 50;
+
+    card.effects = {firstHit, bonusHit};
+
+    firstHit.amount = 12;
+    bonusHit.amount = 6;
+    card.upgradedEffects = {firstHit, bonusHit};
+
     return card;
 }
-
 battle::Card makeHachiSpiderweb()
 {
     battle::Card card;
@@ -643,6 +650,7 @@ battle::Card makeHachiSpiderweb()
     card.target = battle::CardTarget::AllEnemies;
     card.rarity = battle::CardRarity::Common;
     card.characterId = "sukuna";
+    card.tags = {"slash"};
     auto hit = makeEffect(battle::EffectKind::Damage, 4);
     hit.repeat = battle::RepeatMode::Times;
     hit.times = 2;
@@ -668,6 +676,7 @@ battle::Card makeKaiSlash()
     card.target = battle::CardTarget::SingleEnemy;
     card.rarity = battle::CardRarity::Common;
     card.characterId = "sukuna";
+    card.tags = {"slash"};
     card.effects.push_back(makeEffect(battle::EffectKind::Damage, 4));
     card.effects.push_back(makeEffect(battle::EffectKind::Draw, 1));
     card.upgradedEffects.push_back(makeEffect(battle::EffectKind::Damage, 7));
@@ -704,6 +713,7 @@ battle::Card makeTenAgito()
     card.target = battle::CardTarget::AllEnemies;
     card.rarity = battle::CardRarity::Rare;
     card.characterId = "sukuna";
+    card.tags = {"ten_shadows"};
     card.exhaust = true;
     card.upgradedCost = 2;
     card.effects.push_back(makeEffect(battle::EffectKind::Block, 30));

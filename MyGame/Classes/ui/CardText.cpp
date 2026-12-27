@@ -35,7 +35,7 @@ std::string conditionSuffix(EffectCondition condition, int percent = 50) {
 
 std::string describeEffect(const Card& card, const EffectSpec& e) {
     std::ostringstream out;
-    const std::string prefix = conditionSuffix(e.condition, e.conditionPercent);
+    const std::string prefix = conditionSuffix(e.condition, e.healthPercent);
 
     switch (e.kind) {
         case EffectKind::Damage:
@@ -124,6 +124,10 @@ std::string statusName(StatusKind status) {
         case StatusKind::Strength: return "力量";
         case StatusKind::Dexterity: return "敏捷";
         case StatusKind::Poison: return "中毒";
+        case StatusKind::Burn: return "灼烧";
+        case StatusKind::Dust: return "粉尘";
+        case StatusKind::Intangible: return "无实体";
+        case StatusKind::PlatedArmor: return "多层护甲";
     }
     return "状态";
 }

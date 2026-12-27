@@ -1,4 +1,4 @@
-//遗物不能只在角色数据里放一个名字，还要有触发时机和效果参数。
+﻿//遗物不能只在角色数据里放一个名字，还要有触发时机和效果参数。
 #pragma once
 
 #include "battle/Card.h"
@@ -159,20 +159,23 @@ inline RelicDefinition getLanternDefinition()
     relic.effects.push_back(effect);
     return relic;
 }
-
-// 宿傩的初始遗物：B 设计的跨战斗击杀计数/升级效果待 A 接入，此处先占位并保证角色可开局。
 inline RelicDefinition getSukunaFingerDefinition()
 {
     RelicDefinition relic;
     relic.id = "sukuna_finger";
     relic.name = "宿傩的手指";
-    relic.description = "宿傩的初始遗物（击杀计数与升级效果待接入）。";
-    relic.trigger = RelicTrigger::BattleStart;
+    relic.description =
+        "击败敌人会积累手指层数；后续由战斗引擎处理升级、回复和能量上限。";
     relic.requiredCharacterId = "sukuna";
     relic.obtainable = false;
+
+    // 目前先作为角色专属遗物登记。
+    // 不在此处写 BattleStart 效果，避免它错误触发。
+    relic.trigger = RelicTrigger::BattleStart;
+    relic.everyN = 1;
+
     return relic;
 }
-
 inline const std::vector<RelicDefinition>& getAllRelics()
 {
     static const std::vector<RelicDefinition> definitions = [] {

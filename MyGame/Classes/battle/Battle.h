@@ -127,6 +127,8 @@ public:
 
         for (const auto& definition : enemyDefinitions_) {
             enemies_.emplace_back(definition.maxHealth);
+            enemies_.back().platedArmor =
+                (std::max)(0, definition.initialPlatedArmor);
         }
 
         enemyPatternPositions_.assign(enemies_.size(), 0);
@@ -137,7 +139,8 @@ public:
         }
         turn_ = TurnState{};
         turn_.round = 1;
-        turn_.energy = 3;
+        maxEnergy_ = (std::max)(0, run.maxEnergy);
+        turn_.energy = maxEnergy_;
         turn_.phase = BattlePhase::PlayerTurn;
 
         stance_ = StanceKind::None;
@@ -147,6 +150,8 @@ public:
         extraTurnRequested_ = false;
         powers_.clear();
         powerValues_.clear();
+        delayedEnergyNextTurn_ = 0;
+        delayedDrawNextTurn_ = 0;
         result_ = BattleResult::None;
 
         relicIds_ = run.relicIds;
@@ -159,8 +164,12 @@ public:
         permanentDeckIds_ = run.deckCardIds;
         deckUpgraded_ = run.deckCardUpgraded;
         deckUpgraded_.resize(permanentDeckIds_.size(), false);
-        pile_.initialize(run.deckCardIds, seed);
-        pile_.draw(5, 10);
+        pile_.initialize(run.deckCardIds, seed,
+            [this](std::size_t index, const std::string& id) {
+                const Card* card = content::findCard(id);
+                return card && effectiveInnate(*card, deckUpgraded_[index]);
+            });
+        pile_.drawOpeningHand();
 
         // 初始抽牌完成后，触发战斗开始遗物。
         triggerRelics(content::RelicTrigger::BattleStart);
@@ -214,6 +223,27 @@ public:
     const CardPile& getCardPile() const
     {
         return pile_;
+    }
+
+    int getHandCardCost(std::size_t handIndex) const
+    {
+        const auto& hand = pile_.getHand();
+        if (handIndex >= hand.size()) return -1;
+        const Card* definition = content::findCard(hand[handIndex]);
+        if (!definition) return -1;
+        const Card card = resolveCard(*definition, pile_.getHandInstance(handIndex));
+        if (pile_.isHandCardFreeThisTurn(handIndex)) return 0;
+        return (std::max)(0, card.cost + pile_.getHandCostDelta(handIndex));
+    }
+
+    std::vector<CardPile::CardChoice> getChimeraChoices() const
+    {
+        if (turn_.phase != BattlePhase::PlayerTurn || isFinished() || resolving_)
+            return {};
+        return pile_.findChoices([](const std::string& id) {
+            const Card* card = content::findCard(id);
+            return card && hasTag(*card, "ten_shadows");
+        });
     }
 
     StanceKind getStance() const
@@ -329,7 +359,8 @@ public:
     }
     PlayCardResult playCardFromHand(
         std::size_t handIndex,
-        int targetIndex = -1)
+        int targetIndex = -1,
+        const CardPile::CardChoice* chimeraChoice = nullptr)
     {
         if (turn_.phase != BattlePhase::PlayerTurn ||
             isFinished() ||
@@ -361,7 +392,23 @@ public:
             }
         }
 
-        const int actualCost = (std::max)(0, card.cost + pile_.getHandCostDelta(handIndex));
+        CardPile::CardChoice selectedChoice{};
+        bool hasChoice = false;
+        if (card.id == "domain_chimera" && chimeraChoice) {
+            const auto choices = getChimeraChoices();
+            const auto found = std::find_if(choices.begin(), choices.end(),
+                [&](const CardPile::CardChoice& choice) {
+                    return choice.source == chimeraChoice->source &&
+                        choice.index == chimeraChoice->index &&
+                        choice.instance == chimeraChoice->instance &&
+                        choice.id == chimeraChoice->id &&
+                        choice.instance != instance;
+                });
+            if (found == choices.end()) return PlayCardResult::InvalidCard;
+            selectedChoice = *found;
+            hasChoice = true;
+        }
+        const int actualCost = getHandCardCost(handIndex);
         if (turn_.energy < actualCost) {
             return PlayCardResult::NotEnoughEnergy;
         }
@@ -370,6 +417,11 @@ public:
         resolving_ = true;
         turn_.energy -= actualCost;
         pile_.removeFromHand(handIndex);
+        if (hasChoice) {
+            if (selectedChoice.source == CardPile::PileSource::Hand &&
+                selectedChoice.index > handIndex) --selectedChoice.index;
+            pile_.moveChoiceToHandFreeThisTurn(selectedChoice);
+        }
 
         // 大笑的两个条件效果共用出牌时的姿态。
         const bool startedCalm =
@@ -466,6 +518,7 @@ public:
                 pile_.discardFromHand(index);
             }
         }
+        pile_.clearHandFreeThisTurn();
 
         // 神格默认在玩家回合结束时退出；退出姿态本身不再额外给能量。
         if (stance_ == StanceKind::Divinity) {
@@ -477,7 +530,7 @@ public:
         if (extraTurnRequested_) {
             extraTurnRequested_ = false;
             ++turn_.round;
-            turn_.energy = 3;
+            turn_.energy = maxEnergy_;
             turn_.phase = BattlePhase::PlayerTurn;
             for (std::size_t i = 0; i < relicCounters_.size(); ++i) {
                 const auto* relic = content::findRelic(relicIds_[i]);
@@ -513,6 +566,22 @@ public:
                 actions.front().kind == EnemyActionKind::Split;
             if (!splitting) enemies_[i].poison = 0;
             enemies_[i].block = 0;
+
+            // 覆甲：敌方回合开始、清空旧格挡之后获得等同层数的格挡。
+            if (enemies_[i].health > 0 && enemies_[i].platedArmor > 0) {
+                enemies_[i].block = cappedAdd(
+                    enemies_[i].block, enemies_[i].platedArmor);
+            }
+
+            // 灼烧无视格挡。按 B 已确认口径：伤害 = 灼烧层数 +
+            // 当前粉尘层数，然后灼烧层数减一，粉尘不自然衰减。
+            if (enemies_[i].health > 0 && enemies_[i].burn > 0) {
+                const long long raw = enemies_[i].burn + enemies_[i].dust;
+                const int damage = static_cast<int>((std::min)(
+                    raw, static_cast<long long>(1000000)));
+                enemies_[i].health = (std::max)(0, enemies_[i].health - damage);
+                --enemies_[i].burn;
+            }
         }
 
         const int oldPlayerWeak = player_.weak;
@@ -559,6 +628,17 @@ public:
         }
 
         player_.block = 0;
+
+        // 敌方回合结束：覆甲减一；无实体减一并让玩家获得一点力量。
+        for (auto& enemy : enemies_) {
+            if (enemy.health > 0 && enemy.platedArmor > 0) {
+                --enemy.platedArmor;
+            }
+        }
+        if (player_.intangible > 0) {
+            --player_.intangible;
+            player_.strength = cappedAdd(player_.strength, 1);
+        }
         updateResult();
         if (!isFinished()) {
             if (oldPlayerWeak > 0 && player_.weak > 0) --player_.weak;
@@ -576,7 +656,7 @@ public:
             }
             ++turn_.round;
             turn_.phase = BattlePhase::PlayerTurn;
-            turn_.energy = 3;
+            turn_.energy = maxEnergy_;
             for (std::size_t i = 0; i < relicCounters_.size(); ++i) {
                 const auto* relic = content::findRelic(relicIds_[i]);
                 if (relic && relic->resetCounterAtPlayerTurnStart) {
@@ -609,7 +689,6 @@ public:
 
 private:
     friend class net::CoopBattle;
-
     static bool validEnemyDefinition(const EntityDefinition& def)
     {
         if (def.id.empty() || def.maxHealth <= 0 ||
@@ -641,7 +720,9 @@ private:
                         switch (action.status) {
                         case StatusKind::Strength: case StatusKind::Dexterity:
                         case StatusKind::Weak: case StatusKind::Vulnerable:
-                        case StatusKind::Poison: break;
+                        case StatusKind::Poison: case StatusKind::Burn:
+                        case StatusKind::Dust: case StatusKind::Intangible:
+                        case StatusKind::PlatedArmor: break;
                         default: return false;
                         }
                     }
@@ -881,48 +962,78 @@ private:
         deckUpgraded_[candidates[pick(random_)]] = true;
     }
 
-    static bool validCard(const Card& card)
-    {
-        if (card.id.empty() ||
-            card.name.empty() ||
-            card.cost < 0 ||
-            card.cost > 100000 ||
-            card.damage < 0 ||
-            card.damage > 100000 ||
-            card.block < 0 ||
-            card.block > 100000) {
+   static bool validCard(const Card& card)
+{
+    // -1 约定为 X 费；其他负数都不允许。
+    if (card.id.empty() ||
+        card.name.empty() ||
+        card.cost < -1 ||
+        card.cost > 100000 ||
+        card.damage < 0 ||
+        card.damage > 100000 ||
+        card.block < 0 ||
+        card.block > 100000) {
+        return false;
+    }
+
+    // 普通旧卡：没有 effects 时，必须至少有伤害或格挡。
+    if (card.effects.empty()) {
+        return card.damage > 0 || card.block > 0;
+    }
+
+    if (card.effects.size() > 100) {
+        return false;
+    }
+
+    for (const auto& effect : card.effects) {
+        if (effect.amount < 0 ||
+            effect.amount > 100000 ||
+            effect.times < 1 ||
+            effect.times > 100 ||
+            effect.statusStacks < 0 ||
+            effect.statusStacks > 100000) {
             return false;
         }
 
-        if (card.effects.empty()) {
-            return card.damage > 0 || card.block > 0;
-        }
+        // 只有“造成伤害、全体伤害、施加状态”允许指定敌人目标。
+        // Heal、LoseHealth、DelayEnergy、DelayDraw 都是玩家自身效果，
+        // 因此只允许 None 或 Self。
+        switch (effect.kind) {
+        case EffectKind::Damage:
+        case EffectKind::DamageAll:
+        case EffectKind::ApplyStatus:
+            break;
 
-        if (card.effects.size() > 100) {
-            return false;
-        }
-
-        for (const auto& effect : card.effects) {
-            if (effect.amount < 0 ||
-                effect.amount > 100000 ||
-                effect.times < 1 ||
-                effect.times > 100 ||
-                effect.statusStacks < 0 ||
-                effect.statusStacks > 100000) {
-                return false;
-            }
-
-            if (effect.kind != EffectKind::Damage &&
-                effect.kind != EffectKind::DamageAll &&
-                effect.kind != EffectKind::ApplyStatus &&
-                effect.target != CardTarget::None &&
+        case EffectKind::Block:
+        case EffectKind::Draw:
+        case EffectKind::GainEnergy:
+        case EffectKind::EnterStance:
+        case EffectKind::ExitStance:
+        case EffectKind::GainMantra:
+        case EffectKind::DamageThenBlockEqual:
+        case EffectKind::DamageWithMantra:
+        case EffectKind::ExtraTurn:
+        case EffectKind::QueueDeath:
+        case EffectKind::AddPower:
+        case EffectKind::Heal:
+        case EffectKind::LoseHealth:
+        case EffectKind::DelayEnergy:
+        case EffectKind::DelayDraw:
+        case EffectKind::BoostNextSlash:
+        case EffectKind::ApplyBurn:
+        case EffectKind::ApplyDust:
+        case EffectKind::DetonateDust:
+        case EffectKind::DetonateBurnAndDust:
+            if (effect.target != CardTarget::None &&
                 effect.target != CardTarget::Self) {
                 return false;
             }
+            break;
         }
-
-        return true;
     }
+
+    return true;
+}
 
     static std::vector<EffectSpec> effectiveEffects(
         const Card& card)
@@ -969,12 +1080,10 @@ private:
         const Card& card,
         const EffectSpec& effect)
     {
-        return effectTarget(card, effect) ==
-                   CardTarget::SingleEnemy ||
-               effect.condition ==
-                   EffectCondition::TargetIntentAttack ||
-               effect.condition ==
-                   EffectCondition::TargetIntentNotAttack;
+       return effectTarget(card, effect) == CardTarget::SingleEnemy ||
+       effect.condition == EffectCondition::TargetIntentAttack ||
+       effect.condition == EffectCondition::TargetIntentNotAttack ||
+       effect.condition == EffectCondition::TargetHealthAtLeastPercent;
     }
 
     bool liveTarget(int index) const
@@ -1022,17 +1131,16 @@ private:
                    static_cast<std::size_t>(target) <
                        enemies_.size() &&
                    !enemies_[target].intentAttack;
+                   case EffectCondition::TargetHealthAtLeastPercent:
+    if (!liveTarget(target) ||
+        effect.healthPercent < 0 ||
+        effect.healthPercent > 100) {
+        return false;
+    }
 
-        case EffectCondition::TargetHealthAtLeastPercent:
-            return target >= 0 &&
-                   static_cast<std::size_t>(target) <
-                       enemies_.size() &&
-                   static_cast<std::size_t>(target) <
-                       enemyDefinitions_.size() &&
-                   static_cast<long long>(enemies_[target].health) * 100 >=
-                       static_cast<long long>(
-                           enemyDefinitions_[target].maxHealth) *
-                           effect.conditionPercent;
+    return static_cast<long long>(enemies_[target].health) * 100 >=
+        static_cast<long long>(enemyDefinitions_[target].maxHealth) *
+            effect.healthPercent;
         }
 
         return false;
@@ -1078,10 +1186,11 @@ private:
             (std::min)(target.block, amount);
 
         target.block -= absorbed;
-
+        int remainingDamage = amount - absorbed;
+        if (target.intangible > 0 && remainingDamage > 0) remainingDamage = 1;
         target.health = (std::max)(
             0,
-            target.health - (amount - absorbed));
+            target.health - remainingDamage);
     }
 
     static void applyStatus(
@@ -1113,6 +1222,26 @@ private:
         case StatusKind::Poison:
             target.poison =
                 cappedAdd(target.poison, stacks);
+            break;
+
+        case StatusKind::Burn:
+            target.burn = (std::min)(
+                1000000LL,
+                target.burn + (std::max)(0, stacks));
+            break;
+
+        case StatusKind::Dust:
+            target.dust = (std::min)(
+                1000000LL,
+                target.dust + (std::max)(0, stacks));
+            break;
+
+        case StatusKind::Intangible:
+            target.intangible = cappedAdd(target.intangible, stacks);
+            break;
+
+        case StatusKind::PlatedArmor:
+            target.platedArmor = cappedAdd(target.platedArmor, stacks);
             break;
         }
     }
@@ -1195,17 +1324,6 @@ private:
                 cappedAdd(turn_.energy, effect.amount);
             return;
 
-        case EffectKind::Heal:
-            player_.health = (std::min)(
-                playerDefinition_.maxHealth,
-                cappedAdd(player_.health, effect.amount));
-            return;
-
-        case EffectKind::LoseHealth:
-            player_.health =
-                (std::max)(0, player_.health - effect.amount);
-            return;
-
         case EffectKind::EnterStance:
             enterStance(effect.stance);
             return;
@@ -1245,7 +1363,54 @@ private:
             applyEffect(card, damage, selected);
             return;
         }
-
+        case EffectKind::Heal:
+            player_.health = (std::min)(
+                playerDefinition_.maxHealth,
+                player_.health + (std::max)(0, effect.amount));
+            return;
+        case EffectKind::LoseHealth:
+            player_.health = (std::max)(
+                0, player_.health - (std::max)(0, effect.amount));
+            return;
+        case EffectKind::DelayEnergy:
+            delayedEnergyNextTurn_ = cappedAdd(
+                delayedEnergyNextTurn_, (std::max)(0, effect.amount));
+            return;
+        case EffectKind::DelayDraw:
+            delayedDrawNextTurn_ = cappedAdd(
+                delayedDrawNextTurn_, (std::max)(0, effect.amount));
+            return;
+        case EffectKind::ApplyBurn:
+        case EffectKind::ApplyDust: {
+            EffectSpec status = effect;
+            status.kind = EffectKind::ApplyStatus;
+            status.status = effect.kind == EffectKind::ApplyBurn
+                ? StatusKind::Burn : StatusKind::Dust;
+            status.statusStacks = effect.amount;
+            applyEffect(card, status, selected);
+            return;
+        }
+        case EffectKind::DetonateDust:
+            for (auto& enemy : enemies_) {
+                if (enemy.health <= 0) continue;
+                const int stacks = static_cast<int>((std::min)(enemy.dust, 500000LL));
+                dealDamage(enemy, computeDamage(player_, enemy, stacks * 2, true, false));
+                enemy.burn = (std::min)(1000000LL, enemy.burn + enemy.dust);
+                enemy.dust = 0;
+            }
+            return;
+        case EffectKind::DetonateBurnAndDust:
+            for (int index : chooseTargets(effectTarget(card, effect), selected)) {
+                auto& enemy = enemies_[index];
+                const int burn = static_cast<int>((std::min)(enemy.burn, 1000000LL));
+                const int dust = static_cast<int>((std::min)(enemy.dust, 500000LL));
+                dealDamage(enemy, computeDamage(player_, enemy, burn + dust * 2, true, false));
+                enemy.burn = 0;
+                enemy.dust = 0;
+            }
+            return;
+        case EffectKind::BoostNextSlash:
+            return; // 第 10 步由宿傩 Power 逻辑消费这个标记。
         default:
             break;
         }
@@ -1298,6 +1463,15 @@ private:
 
     void triggerPlayerTurnStartPowers()
     {
+        if (delayedEnergyNextTurn_ > 0) {
+            turn_.energy = cappedAdd(turn_.energy, delayedEnergyNextTurn_);
+            delayedEnergyNextTurn_ = 0;
+        }
+        if (delayedDrawNextTurn_ > 0) {
+            const int drawCount = delayedDrawNextTurn_;
+            delayedDrawNextTurn_ = 0;
+            pile_.draw(drawCount, 10);
+        }
         for (std::size_t i = 0; i < powers_.size(); ++i) {
             if (powers_[i] == "dragon_form") {
                 powerValues_[i] = cappedAdd(powerValues_[i], 1);
@@ -1357,7 +1531,9 @@ private:
 
     TurnState turn_;
     CardPile pile_;
-
+    int maxEnergy_ = 3;
+    int delayedEnergyNextTurn_ = 0;
+    int delayedDrawNextTurn_ = 0;
     StanceKind stance_ = StanceKind::None;
     BattleResult result_ = BattleResult::None;
 

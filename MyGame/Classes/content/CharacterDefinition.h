@@ -37,5 +37,24 @@ inline CharacterDefinition getMilkDragonDefinition()
 
     return character;
 }
+inline CharacterDefinition getSukunaDefinition()
+{
+    CharacterDefinition character;
 
+    character.entity.id = "sukuna";
+    character.entity.name = "宿傩";
+    character.entity.maxHealth = 80;
+
+    character.startingDeck = {
+        "strike", "strike", "strike", "strike", "strike",
+        "defend", "defend", "defend", "defend", "defend",
+        "kai", "hachi"
+    };
+
+    character.startingRelics = {
+        "sukuna_finger"
+    };
+
+    return character;
+}
 } // namespace content
