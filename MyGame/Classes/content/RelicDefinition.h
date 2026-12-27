@@ -33,6 +33,7 @@ struct RelicEffect {
 
     battle::StatusKind status = battle::StatusKind::Strength;
     battle::StanceKind stance = battle::StanceKind::None;
+    bool applyToAllEnemies = false;
 };
 
 // 条件和计数属于整件遗物，一次触发可以执行多个效果。
@@ -176,6 +177,40 @@ inline RelicDefinition getSukunaFingerDefinition()
 
     return relic;
 }
+
+inline RelicDefinition getRedMaskDefinition()
+{
+    RelicDefinition relic;
+    relic.id = "red_mask";
+    relic.name = "红面具";
+    relic.description = "战斗开始时，给予所有敌人 1 层虚弱。";
+    relic.trigger = RelicTrigger::BattleStart;
+
+    RelicEffect effect;
+    effect.kind = RelicEffectKind::ApplyStatus;
+    effect.status = battle::StatusKind::Weak;
+    effect.amount = 1;
+    effect.applyToAllEnemies = true;
+    relic.effects.push_back(effect);
+    return relic;
+}
+
+inline RelicDefinition getMarbleBagDefinition()
+{
+    RelicDefinition relic;
+    relic.id = "marble_bag";
+    relic.name = "弹珠袋";
+    relic.description = "战斗开始时，给予所有敌人 1 层易伤。";
+    relic.trigger = RelicTrigger::BattleStart;
+
+    RelicEffect effect;
+    effect.kind = RelicEffectKind::ApplyStatus;
+    effect.status = battle::StatusKind::Vulnerable;
+    effect.amount = 1;
+    effect.applyToAllEnemies = true;
+    relic.effects.push_back(effect);
+    return relic;
+}
 inline const std::vector<RelicDefinition>& getAllRelics()
 {
     static const std::vector<RelicDefinition> definitions = [] {
@@ -187,6 +222,8 @@ inline const std::vector<RelicDefinition>& getAllRelics()
         result.push_back(getVajraDefinition());
         result.push_back(getLanternDefinition());
         result.push_back(getSukunaFingerDefinition());
+        result.push_back(getRedMaskDefinition());
+        result.push_back(getMarbleBagDefinition());
 
         // 测试样例，不是 B 的正式遗物设计。
         RelicDefinition attackRelic;

@@ -73,7 +73,9 @@ inline const std::vector<EnemyPreset>& demoEncounter() {
         {"jelly", "art/enemies/jelly.png"},
         {"plant", "art/enemies/plant.png"},
         {"squid", "art/enemies/squid.png"},
-        {"whale", "art/enemies/whale.png"}
+        {"whale", "art/enemies/whale.png"},
+        {"biter_first", "art/enemies/centipede.png"},
+        {"biter_second", "art/enemies/centipede.png"}
     };
     return enemies;
 }
@@ -110,6 +112,10 @@ inline std::string enemyPortrait(const std::string& id) {
         {"big_slime", "art/enemies/big_slime.png"},
         {"small_slime", "art/enemies/small_slime.png"},
         {"wet_conch", "art/enemies/crab.png"},
+        {"biter_first", "art/enemies/centipede.png"},
+        {"biter_second", "art/enemies/centipede.png"},
+        {"centipede", "art/enemies/centipede.png"},
+        {"werewolf", "art/enemies/werewolf.png"},
         {"diver", "art/enemies/diver.png"},
         {"squid", "art/enemies/squid.png"},
         {"boss_bear", "art/enemies/boss_bear.png"},

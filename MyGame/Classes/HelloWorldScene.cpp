@@ -35,7 +35,8 @@ bool HelloWorld::init()
 
     // 2. 读取测试敌人的配置和意图循环。
     std::vector<battle::EntityDefinition> enemies = {
-        content::getTestEnemyDefinition()
+        content::getBiterFirstDefinition(),
+        content::getBiterSecondDefinition()
     };
 
     // 只启动一次战斗。

@@ -1,53 +1,8 @@
-#pragma once
+﻿#pragma once
 
 #include "battle/EntityDefinition.h"
 
 namespace content {
-
-inline battle::EntityDefinition getTestEnemyDefinition()
-{
-    using namespace battle;
-
-    EntityDefinition enemy;
-    enemy.id = "test_guard";
-    enemy.name = "测试守卫";
-    enemy.maxHealth = 40;
-
-    EnemyAction attack;
-    attack.kind = EnemyActionKind::Attack;
-    attack.amount = 3;
-    attack.hits = 2;
-
-    EnemyAction block;
-    block.kind = EnemyActionKind::Block;
-    block.amount = 6;
-
-    EnemyIntentSpec first;
-    first.name = "连击";
-    first.description = "攻击两次，每次基础伤害三点。";
-    first.actions = {attack};
-
-    EnemyIntentSpec second;
-    second.name = "防守";
-    second.description = "获得六点防御。";
-    second.actions = {block};
-
-    enemy.pattern = {first, second};
-
-    enemy.phaseTwoHealthPercent = 50;
-
-    attack.amount = 5;
-    attack.hits = 2;
-
-    EnemyIntentSpec enraged;
-    enraged.name = "强化连击";
-    enraged.description = "攻击两次，每次基础伤害五点，然后获得六点防御。";
-    enraged.actions = {attack, block};
-
-    enemy.phaseTwoPattern = {enraged};
-
-    return enemy;
-}
 
 // 普通小怪（名字、id 暂为占位，确认后再改）：
 // 45 点生命，三回合循环：
@@ -382,6 +337,233 @@ inline battle::EntityDefinition getSewerClamDefinition()
 
     // TODO(等 A 实现覆甲)：初始 9 层覆甲。
     enemy.initialPlatedArmor = 9;
+    return enemy;
+}
+inline battle::EntityDefinition getBiterFirstDefinition()
+{
+    using namespace battle;
+
+    EntityDefinition enemy;
+    enemy.id = "biter_first";
+    enemy.name = "小啃兽";
+    enemy.maxHealth = 30;
+
+    EnemyAction bite;
+    bite.kind = EnemyActionKind::Attack;
+    bite.amount = 5;
+
+    EnemyAction encourage;
+    encourage.kind = EnemyActionKind::ApplyStatus;
+    encourage.status = StatusKind::Strength;
+    encourage.amount = 3;
+    encourage.targetEnemyId = "biter_second";
+
+    EnemyAction tear;
+    tear.kind = EnemyActionKind::Attack;
+    tear.amount = 10;
+
+    EnemyIntentSpec first;
+    first.name = "啃咬";
+    first.description = "攻击 5 点。";
+    first.actions = {bite};
+
+    EnemyIntentSpec second;
+    second.name = "鼓舞";
+    second.description = "使另一只小啃兽获得 3 点力量。";
+    second.actions = {encourage};
+
+    EnemyIntentSpec third;
+    third.name = "撕咬";
+    third.description = "攻击 10 点。";
+    third.actions = {tear};
+
+    enemy.pattern = {first, second, third};
+    return enemy;
+}
+
+inline battle::EntityDefinition getBiterSecondDefinition()
+{
+    using namespace battle;
+
+    EntityDefinition enemy;
+    enemy.id = "biter_second";
+    enemy.name = "小啃兽";
+    enemy.maxHealth = 35;
+    enemy.switchPatternWhenEnemyDead = "biter_first";
+
+    EnemyAction passiveBlock;
+    passiveBlock.kind = EnemyActionKind::Block;
+    passiveBlock.amount = 11;
+
+    EnemyIntentSpec passive;
+    passive.hidden = true;
+    passive.actions = {passiveBlock};
+
+    EnemyAction attackFive;
+    attackFive.kind = EnemyActionKind::Attack;
+    attackFive.amount = 5;
+
+    EnemyAction attackThreeTimes;
+    attackThreeTimes.kind = EnemyActionKind::Attack;
+    attackThreeTimes.amount = 3;
+    attackThreeTimes.hits = 3;
+
+    EnemyIntentSpec firstAttack;
+    firstAttack.name = "啃咬";
+    firstAttack.description = "攻击 5 点。";
+    firstAttack.actions = {attackFive};
+
+    EnemyIntentSpec secondAttack;
+    secondAttack.name = "连续啃咬";
+    secondAttack.description = "攻击 3 点 3 次。";
+    secondAttack.actions = {attackThreeTimes};
+
+    enemy.pattern = {passive};
+    enemy.phaseTwoPattern = {firstAttack, secondAttack};
+    return enemy;
+}
+// 戒律钟僧（精英）：80 血；玩家每回合每打出 3 张牌，受到 3 点可格挡伤害。
+inline battle::EntityDefinition getBellMonkDefinition()
+{
+    using namespace battle;
+    EntityDefinition enemy;
+    enemy.id = "bell_monk";
+    enemy.name = "戒律钟僧";
+    enemy.maxHealth = 80;
+    enemy.rank = EnemyRank::Elite;
+    enemy.punishEveryNCards = 3;
+    enemy.punishCardsDamage = 3;
+
+    EnemyAction strike;
+    strike.kind = EnemyActionKind::Attack;
+    strike.amount = 8;
+    EnemyAction block;
+    block.kind = EnemyActionKind::Block;
+    block.amount = 10;
+    EnemyAction meditate;
+    meditate.kind = EnemyActionKind::ApplyStatus;
+    meditate.status = StatusKind::Strength;
+    meditate.amount = 1;
+    EnemyAction triple;
+    triple.kind = EnemyActionKind::Attack;
+    triple.amount = 2;
+    triple.hits = 3;
+
+    EnemyIntentSpec first;
+    first.name = "钟击";
+    first.description = "攻击 8 点。";
+    first.actions = {strike};
+    EnemyIntentSpec second;
+    second.name = "入定";
+    second.description = "获得 10 点格挡和 1 点力量。";
+    second.actions = {block, meditate};
+    EnemyIntentSpec third;
+    third.name = "连钟";
+    third.description = "攻击 2 点 3 次。";
+    third.actions = {triple};
+    enemy.pattern = {first, second, third};
+    return enemy;
+}
+
+// 鬼祟珊瑚群（精英）：75 血；玩家每回合最多对其造成 20 点生命伤害。
+inline battle::EntityDefinition getEerieCoralDefinition()
+{
+    using namespace battle;
+    EntityDefinition enemy;
+    enemy.id = "eerie_coral";
+    enemy.name = "鬼祟珊瑚群";
+    enemy.maxHealth = 75;
+    enemy.rank = EnemyRank::Elite;
+    enemy.maxDamagePerPlayerTurn = 20;
+
+    EnemyAction delayedBlock;
+    delayedBlock.kind = EnemyActionKind::DelayBlock;
+    delayedBlock.amount = 10;
+    EnemyAction spike;
+    spike.kind = EnemyActionKind::Attack;
+    spike.amount = 10;
+    EnemyAction growAttack;
+    growAttack.kind = EnemyActionKind::Attack;
+    growAttack.amount = 8;
+    EnemyAction growStrength;
+    growStrength.kind = EnemyActionKind::ApplyStatus;
+    growStrength.status = StatusKind::Strength;
+    growStrength.amount = 3;
+    EnemyAction needles;
+    needles.kind = EnemyActionKind::Attack;
+    needles.amount = 5;
+    needles.hits = 2;
+
+    EnemyIntentSpec first;
+    first.name = "珊瑚蓄势";
+    first.description = "下回合开始获得 10 点格挡。";
+    first.actions = {delayedBlock};
+    EnemyIntentSpec second;
+    second.name = "尖刺穿刺";
+    second.description = "攻击 10 点。";
+    second.actions = {spike};
+    EnemyIntentSpec third;
+    third.name = "珊瑚生长";
+    third.description = "攻击 8 点并获得 3 点力量。";
+    third.actions = {growAttack, growStrength};
+    EnemyIntentSpec fourth;
+    fourth.name = "群刺";
+    fourth.description = "攻击 5 点 2 次。";
+    fourth.actions = {needles};
+    enemy.pattern = {first, second, third, fourth};
+    return enemy;
+}
+
+// 故障机器人：60 血，开局 1 层人工制品。
+// 循环：攻击 8；充能（本回合不行动）；攻击 2 点 3 次。
+// 第三回合预约下个玩家回合开始获得 11 点格挡和 3 点力量。
+inline battle::EntityDefinition getFaultRobotDefinition()
+{
+    using namespace battle;
+    EntityDefinition enemy;
+    enemy.id = "fault_robot";
+    enemy.name = "故障机器人";
+    enemy.maxHealth = 60;
+    enemy.initialArtifact = 1;
+
+    EnemyAction attackEight;
+    attackEight.kind = EnemyActionKind::Attack;
+    attackEight.amount = 8;
+
+    EnemyAction charge;
+    charge.kind = EnemyActionKind::Block;
+    charge.amount = 0;
+
+    EnemyAction attackThreeTimes;
+    attackThreeTimes.kind = EnemyActionKind::Attack;
+    attackThreeTimes.amount = 2;
+    attackThreeTimes.hits = 3;
+
+    EnemyAction delayedBlock;
+    delayedBlock.kind = EnemyActionKind::DelayBlock;
+    delayedBlock.amount = 11;
+
+    EnemyAction delayedStrength;
+    delayedStrength.kind = EnemyActionKind::DelayApplyStatus;
+    delayedStrength.status = StatusKind::Strength;
+    delayedStrength.amount = 3;
+
+    EnemyIntentSpec first;
+    first.name = "攻击";
+    first.description = "攻击 8 点。";
+    first.actions = {attackEight};
+
+    EnemyIntentSpec second;
+    second.name = "充能";
+    second.description = "本回合不行动。";
+    second.actions = {charge};
+
+    EnemyIntentSpec third;
+    third.name = "强化连击";
+    third.description = "下回合开始获得 11 点格挡和 3 点力量，然后攻击 2 点 3 次。";
+    third.actions = {delayedBlock, delayedStrength, attackThreeTimes};
+
+    enemy.pattern = {first, second, third};
     return enemy;
 }
 

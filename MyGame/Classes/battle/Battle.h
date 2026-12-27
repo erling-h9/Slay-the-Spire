@@ -125,21 +125,28 @@ public:
 
         enemies_.clear();
 
-        for (const auto& definition : enemyDefinitions_) {
-            enemies_.emplace_back(definition.maxHealth);
-            enemies_.back().platedArmor =
-                (std::max)(0, definition.initialPlatedArmor);
-        }
+for (const auto& definition : enemyDefinitions_) {
+    enemies_.emplace_back(definition.maxHealth);
+
+    Combatant& enemy = enemies_.back();
+    enemy.platedArmor = (std::max)(0, definition.initialPlatedArmor);
+    enemy.artifact = (std::max)(0, definition.initialArtifact);
+    enemy.delayedStrength = 0;
+}
 
         enemyPatternPositions_.assign(enemies_.size(), 0);
         enemyPhaseTwo_.assign(enemies_.size(), false);
         currentEnemyIntents_.assign(enemies_.size(), EnemyIntentSpec{});
+        enemyDamageTakenThisPlayerTurn_.assign(enemies_.size(), 0);
         for (std::size_t i = 0; i < enemies_.size(); ++i) {
             planEnemyIntent(i, false);
         }
         turn_ = TurnState{};
         turn_.round = 1;
         maxEnergy_ = (std::max)(0, run.maxEnergy);
+        sukunaFingerCount_ = run.sukunaFingerCount;
+        sukunaBattleStartCount_ = sukunaFingerCount_;
+        if (sukunaFingerCount_ >= 10) maxEnergy_ = (std::max)(maxEnergy_, 4);
         turn_.energy = maxEnergy_;
         turn_.phase = BattlePhase::PlayerTurn;
 
@@ -152,7 +159,9 @@ public:
         powerValues_.clear();
         delayedEnergyNextTurn_ = 0;
         delayedDrawNextTurn_ = 0;
+        playerCardsPlayedThisTurn_ = 0;
         result_ = BattleResult::None;
+        sukunaRewardsProcessed_ = false;
 
         relicIds_ = run.relicIds;
 
@@ -463,6 +472,7 @@ public:
         // 卡牌效果、弃牌/消耗处理完成后触发。
         // 失败出牌不会走到这里，也不会增加遗物计数。
         if (player_.health > 0) {
+            triggerEnemyCardPlayPassives();
             triggerRelics(
                 content::RelicTrigger::CardPlayed,
                 &card);
@@ -538,6 +548,7 @@ public:
             ++turn_.round;
             turn_.energy = maxEnergy_;
             turn_.phase = BattlePhase::PlayerTurn;
+            beginPlayerTurnEnemyEffects();
             for (std::size_t i = 0; i < relicCounters_.size(); ++i) {
                 const auto* relic = content::findRelic(relicIds_[i]);
                 if (relic && relic->resetCounterAtPlayerTurnStart) {
@@ -571,6 +582,9 @@ public:
             const bool splitting = !actions.empty() &&
                 actions.front().kind == EnemyActionKind::Split;
             if (!splitting) enemies_[i].poison = 0;
+            // 如果护盾撑过了玩家回合，这次临时力量就转为永久力量。
+            // 若护盾已被打破，shieldLinkedStrength 会在玩家伤害结算时清零。
+            enemies_[i].shieldLinkedStrength = 0;
             enemies_[i].block = 0;
 
             // 覆甲：敌方回合开始、清空旧格挡之后获得等同层数的格挡。
@@ -600,8 +614,17 @@ public:
 
         for (std::size_t i = 0; i < enemyCountAtStart; ++i) {
             auto& enemy = enemies_[i];
-            if (enemy.health <= 0) continue;
-            const auto intent = currentEnemyIntents_[i];
+if (enemy.health <= 0) continue;
+
+// 敌人本回合开始：先清掉上回合遗留的格挡。
+enemy.block = 0;
+
+// 覆甲：清空格挡后，获得等同覆甲层数的格挡。
+if (enemy.platedArmor > 0) {
+    enemy.block = cappedAdd(enemy.block, enemy.platedArmor);
+}
+
+const auto intent = currentEnemyIntents_[i];
             for (const auto& action : intent.actions) {
                 int amount = action.amount;
                 if (action.playerBlockThreshold >= 0 &&
@@ -616,12 +639,31 @@ public:
                         if (player_.health <= 0) break;
                     }
                     break;
+                    case EnemyActionKind::DelayApplyStatus:
+                    if (action.status == StatusKind::Strength) {
+                        enemy.delayedStrength = cappedAdd(enemy.delayedStrength, amount);
+                    }
+                    break;
+                case EnemyActionKind::DelayBlock:
+                    enemy.delayedBlock = cappedAdd(enemy.delayedBlock, amount);
+                    break;
                 case EnemyActionKind::Block:
                     enemy.block = cappedAdd(enemy.block, amount);
                     break;
                 case EnemyActionKind::ApplyStatus:
-                    applyStatus(action.targetPlayer ? player_ : enemy,
+                    if (action.targetPlayer) {
+                        applyStatus(player_, action.status, amount);
+                    } else if (!action.targetEnemyId.empty()) {
+                        const int allyIndex = findLivingEnemyById(
+                            action.targetEnemyId, i);
+                        if (allyIndex >= 0) {
+                            applyStatus(
+                                enemies_[static_cast<std::size_t>(allyIndex)],
                                 action.status, amount);
+                        }
+                    } else {
+                        applyStatus(enemy, action.status, amount);
+                    }
                     break;
                 case EnemyActionKind::Split:
                     pendingSplits[i] = action;
@@ -663,6 +705,7 @@ public:
             ++turn_.round;
             turn_.phase = BattlePhase::PlayerTurn;
             turn_.energy = maxEnergy_;
+            beginPlayerTurnEnemyEffects();
             for (std::size_t i = 0; i < relicCounters_.size(); ++i) {
                 const auto* relic = content::findRelic(relicIds_[i]);
                 if (relic && relic->resetCounterAtPlayerTurnStart) {
@@ -689,6 +732,8 @@ public:
         }
 
         run.playerHealth = player_.health;
+        run.maxEnergy = maxEnergy_;
+        run.sukunaFingerCount = sukunaFingerCount_;
         if (run.deckCardIds == permanentDeckIds_) run.deckCardUpgraded = deckUpgraded_;
         return true;
     }
@@ -699,7 +744,8 @@ private:
     {
         if (def.id.empty() || def.maxHealth <= 0 ||
             def.phaseTwoHealthPercent < 0 || def.phaseTwoHealthPercent > 100 ||
-            (def.phaseTwoHealthPercent > 0 && def.phaseTwoPattern.empty())) return false;
+            (def.phaseTwoHealthPercent > 0 && def.phaseTwoPattern.empty()) ||
+            (!def.switchPatternWhenEnemyDead.empty() && def.phaseTwoPattern.empty())) return false;
         for (const auto* pattern : {&def.pattern, &def.phaseTwoPattern}) {
             for (const auto& intent : *pattern) {
                 if (intent.actions.empty() || intent.actions.size() > 20) return false;
@@ -712,7 +758,9 @@ private:
                     switch (action.kind) {
                     case EnemyActionKind::Attack:
                     case EnemyActionKind::Block:
-                    case EnemyActionKind::ApplyStatus: break;
+                    case EnemyActionKind::ApplyStatus:
+                    case EnemyActionKind::DelayApplyStatus:
+                    case EnemyActionKind::DelayBlock: break;
                     case EnemyActionKind::Split:
                         if (intent.actions.size() != 1 ||
                             action.splitCount != 2 ||
@@ -723,6 +771,11 @@ private:
                     default: return false;
                     }
                     if (action.kind == EnemyActionKind::ApplyStatus) {
+                        // 敌人状态动作只能选择玩家、自己或一名友方敌人，不能同时
+                        // 指向玩家和友方，避免配置写错后出现不确定的目标。
+                        if (action.targetPlayer && !action.targetEnemyId.empty()) {
+                            return false;
+                        }
                         switch (action.status) {
                         case StatusKind::Strength: case StatusKind::Dexterity:
                         case StatusKind::Weak: case StatusKind::Vulnerable:
@@ -740,11 +793,24 @@ private:
 
     bool shouldEnterPhaseTwo(std::size_t index) const
     {
-        const auto& def = enemyDefinitions_[index];
-        return enemies_[index].health > 0 && !enemyPhaseTwo_[index] &&
-            def.phaseTwoHealthPercent > 0 && !def.phaseTwoPattern.empty() &&
-            static_cast<long long>(enemies_[index].health) * 100 <=
-                static_cast<long long>(def.maxHealth) * def.phaseTwoHealthPercent;
+        if (index >= enemies_.size() || index >= enemyDefinitions_.size()) {
+            return false;
+        }
+
+        const auto& definition = enemyDefinitions_[index];
+        if (!definition.switchPatternWhenEnemyDead.empty() &&
+            isEnemyIdDead(definition.switchPatternWhenEnemyDead)) {
+            return true;
+        }
+
+        if (definition.phaseTwoHealthPercent <= 0 ||
+            definition.phaseTwoPattern.empty()) {
+            return false;
+        }
+
+        return static_cast<long long>(enemies_[index].health) * 100 <=
+            static_cast<long long>(definition.maxHealth) *
+                definition.phaseTwoHealthPercent;
     }
 
     void syncEnemyIntentFlags(std::size_t index)
@@ -769,7 +835,9 @@ private:
             return;
         }
         const auto& def = enemyDefinitions_[index];
-        if (shouldEnterPhaseTwo(index)) {
+        // 只有刚进入二阶段的那一刻才将意图位置归零。若已在二阶段，
+        // 仍要让 advance 正常推进，否则小啃兽会永远重复第一招。
+        if (!enemyPhaseTwo_[index] && shouldEnterPhaseTwo(index)) {
             enemyPhaseTwo_[index] = true;
             enemyPatternPositions_[index] = 0;
         } else if (advance) {
@@ -796,7 +864,12 @@ private:
     void refreshEnemyPhases()
     {
         for (std::size_t i = 0; i < enemies_.size(); ++i) {
-            if (enemies_[i].health <= 0 || shouldEnterPhaseTwo(i)) {
+            // 死亡敌人没有意图；已进入二阶段的敌人也不能重新归零。
+            if (enemies_[i].health <= 0 || enemyPhaseTwo_[i]) {
+                continue;
+            }
+
+            if (shouldEnterPhaseTwo(i)) {
                 planEnemyIntent(i, false);
             }
         }
@@ -810,6 +883,77 @@ private:
                 (std::min<long long>)(
                     1000000,
                     static_cast<long long>(a) + b)));
+    }
+
+    void beginPlayerTurnEnemyEffects()
+    {
+        playerCardsPlayedThisTurn_ = 0;
+        enemyDamageTakenThisPlayerTurn_.assign(enemies_.size(), 0);
+
+        // 当前意图中的延迟动作在本回合开始、玩家出牌前生效。
+        // round == 1 时不处理，避免战斗开局提前触发珊瑚/机器人效果。
+        if (turn_.round > 1) {
+            for (std::size_t i = 0; i < enemies_.size(); ++i) {
+                if (enemies_[i].health <= 0 || i >= currentEnemyIntents_.size()) {
+                    continue;
+                }
+                auto& actions = currentEnemyIntents_[i].actions;
+                int linkedStrength = 0;
+                bool gaveLinkedBlock = false;
+                for (const auto& action : actions) {
+                    if (action.kind == EnemyActionKind::DelayBlock) {
+                        enemies_[i].block = cappedAdd(enemies_[i].block, action.amount);
+                        gaveLinkedBlock = action.amount > 0;
+                    } else if (action.kind == EnemyActionKind::DelayApplyStatus &&
+                               action.status == StatusKind::Strength) {
+                        enemies_[i].strength = cappedAdd(
+                            enemies_[i].strength, action.amount);
+                        linkedStrength = action.amount;
+                    }
+                }
+                if (gaveLinkedBlock && linkedStrength > 0) {
+                    enemies_[i].shieldLinkedStrength = linkedStrength;
+                }
+                actions.erase(std::remove_if(actions.begin(), actions.end(),
+                    [](const EnemyAction& action) {
+                        return action.kind == EnemyActionKind::DelayBlock ||
+                            action.kind == EnemyActionKind::DelayApplyStatus;
+                    }), actions.end());
+                syncEnemyIntentFlags(i);
+            }
+        }
+
+        for (auto& enemy : enemies_) {
+            if (enemy.health <= 0) continue;
+            const int delayedBlock = enemy.delayedBlock;
+            const int delayedStrength = enemy.delayedStrength;
+            if (enemy.delayedBlock > 0) {
+                enemy.block = cappedAdd(enemy.block, enemy.delayedBlock);
+                enemy.delayedBlock = 0;
+            }
+            if (enemy.delayedStrength > 0) {
+                enemy.strength = cappedAdd(enemy.strength, enemy.delayedStrength);
+                enemy.delayedStrength = 0;
+            }
+            if (delayedBlock > 0 && delayedStrength > 0) {
+                enemy.shieldLinkedStrength = delayedStrength;
+            }
+        }
+    }
+
+    void triggerEnemyCardPlayPassives()
+    {
+        ++playerCardsPlayedThisTurn_;
+        for (std::size_t i = 0; i < enemies_.size(); ++i) {
+            if (enemies_[i].health <= 0 || i >= enemyDefinitions_.size()) continue;
+            const auto& definition = enemyDefinitions_[i];
+            if (definition.punishEveryNCards > 0 &&
+                definition.punishCardsDamage > 0 &&
+                playerCardsPlayedThisTurn_ % definition.punishEveryNCards == 0) {
+                dealDamage(player_, definition.punishCardsDamage);
+            }
+        }
+        updateResult();
     }
     void splitEnemy(std::size_t index, const EnemyAction& action)
     {
@@ -904,10 +1048,15 @@ private:
 
                 case content::RelicEffectKind::ApplyStatus:
                     // 当前遗物状态效果只作用于玩家。
-                    applyStatus(
-                        player_,
-                        effect.status,
-                        effect.amount);
+                    if (effect.applyToAllEnemies) {
+                        for (auto& enemy : enemies_) {
+                            if (enemy.health > 0) {
+                                applyStatus(enemy, effect.status, effect.amount);
+                            }
+                        }
+                    } else {
+                        applyStatus(player_, effect.status, effect.amount);
+                    }
                     break;
 
                 case content::RelicEffectKind::Heal:
@@ -920,13 +1069,10 @@ private:
                     break;
 
                 case content::RelicEffectKind::DamageAll:
-                    for (auto& enemy : enemies_) {
-                        if (enemy.health <= 0) continue;
-                        dealDamage(
-                            enemy,
-                            computeDamage(
-                                player_, enemy, effect.amount,
-                                true, false));
+                    for (std::size_t index = 0; index < enemies_.size(); ++index) {
+                        if (enemies_[index].health <= 0) continue;
+                        dealDamageToEnemy(index, computeDamage(
+                            player_, enemies_[index], effect.amount, true, false));
                     }
                     break;
 
@@ -951,7 +1097,7 @@ private:
         return card;
     }
 
-    void upgradeRandomDeckCard()
+    void upgradeRandomDeckCard(bool attackOnly = false)
     {
         std::vector<std::size_t> candidates;
         for (std::size_t i = 0; i < permanentDeckIds_.size(); ++i) {
@@ -959,7 +1105,8 @@ private:
             const auto* card = content::findCard(permanentDeckIds_[i]);
             if (card && (card->upgradedCost >= 0 || !card->upgradedEffects.empty() ||
                          card->upgradedRetain || card->upgradedEthereal ||
-                         card->losesEtherealOnUpgrade)) {
+                         card->losesEtherealOnUpgrade) &&
+                (!attackOnly || card->type == CardType::Attack)) {
                 candidates.push_back(i);
             }
         }
@@ -1097,8 +1244,35 @@ private:
         return index >= 0 &&
                static_cast<std::size_t>(index) < enemies_.size() &&
                enemies_[index].health > 0;
+               
     }
 
+    int findLivingEnemyById(const std::string& id,
+                            std::size_t excludedIndex) const
+    {
+        if (id.empty()) return -1;
+
+        for (std::size_t i = 0; i < enemies_.size(); ++i) {
+            if (i == excludedIndex || enemies_[i].health <= 0) continue;
+            if (i < enemyDefinitions_.size() &&
+                enemyDefinitions_[i].id == id) {
+                return static_cast<int>(i);
+            }
+        }
+        return -1;
+    }
+
+    bool isEnemyIdDead(const std::string& id) const
+    {
+        if (id.empty()) return false;
+
+        for (std::size_t i = 0; i < enemyDefinitions_.size(); ++i) {
+            if (enemyDefinitions_[i].id == id) {
+                return i < enemies_.size() && enemies_[i].health <= 0;
+            }
+        }
+        return false;
+    }
     int livingEnemyCount() const
     {
         int count = 0;
@@ -1199,11 +1373,55 @@ private:
             target.health - remainingDamage);
     }
 
+    void dealDamageToEnemy(std::size_t index, int amount)
+    {
+        if (index >= enemies_.size() || amount <= 0) return;
+        auto& target = enemies_[index];
+        if (index < enemyDefinitions_.size()) {
+            const int cap = enemyDefinitions_[index].maxDamagePerPlayerTurn;
+            if (cap > 0 && index < enemyDamageTakenThisPlayerTurn_.size()) {
+                const int allowed = (std::max)(
+                    0, cap - enemyDamageTakenThisPlayerTurn_[index]);
+                if (allowed <= 0) return;
+                const int absorbed = (std::min)(target.block, amount);
+                const int lifeDamage = (std::min)(amount - absorbed, allowed);
+                target.block -= absorbed;
+                target.health = (std::max)(0, target.health - lifeDamage);
+                enemyDamageTakenThisPlayerTurn_[index] += lifeDamage;
+                if (target.block == 0 && target.shieldLinkedStrength > 0) {
+                    target.strength = cappedAdd(
+                        target.strength, -target.shieldLinkedStrength);
+                    target.shieldLinkedStrength = 0;
+                }
+                return;
+            }
+        }
+        const int before = target.health;
+        dealDamage(target, amount);
+        if (index < enemyDamageTakenThisPlayerTurn_.size()) {
+            enemyDamageTakenThisPlayerTurn_[index] +=
+                (std::max)(0, before - target.health);
+        }
+        if (target.block == 0 && target.shieldLinkedStrength > 0) {
+            target.strength = cappedAdd(
+                target.strength, -target.shieldLinkedStrength);
+            target.shieldLinkedStrength = 0;
+        }
+    }
+
     static void applyStatus(
         Combatant& target,
         StatusKind status,
         int stacks)
     {
+        const bool negative =
+            status == StatusKind::Vulnerable ||
+            status == StatusKind::Weak ||
+            status == StatusKind::Poison;
+        if (negative && stacks > 0 && target.artifact > 0) {
+            --target.artifact;
+            return;
+        }
         switch (status) {
         case StatusKind::Vulnerable:
             target.vulnerable =
@@ -1355,7 +1573,7 @@ private:
             for (int index : targets) {
                 auto& enemy = enemies_[index];
                 const int before = enemy.health;
-                dealDamage(enemy, computeDamage(
+                dealDamageToEnemy(static_cast<std::size_t>(index), computeDamage(
                     player_, enemy, effect.amount, true, false));
                 player_.block = cappedAdd(player_.block,
                     (std::max)(0, before - enemy.health));
@@ -1400,7 +1618,8 @@ private:
             for (auto& enemy : enemies_) {
                 if (enemy.health <= 0) continue;
                 const int stacks = static_cast<int>((std::min)(enemy.dust, 500000LL));
-                dealDamage(enemy, computeDamage(player_, enemy, stacks * 2, true, false));
+                const std::size_t index = static_cast<std::size_t>(&enemy - enemies_.data());
+                dealDamageToEnemy(index, computeDamage(player_, enemy, stacks * 2, true, false));
                 enemy.burn = (std::min)(1000000LL, enemy.burn + enemy.dust);
                 enemy.dust = 0;
             }
@@ -1410,7 +1629,8 @@ private:
                 auto& enemy = enemies_[index];
                 const int burn = static_cast<int>((std::min)(enemy.burn, 1000000LL));
                 const int dust = static_cast<int>((std::min)(enemy.dust, 500000LL));
-                dealDamage(enemy, computeDamage(player_, enemy, burn + dust * 2, true, false));
+                dealDamageToEnemy(static_cast<std::size_t>(index),
+                    computeDamage(player_, enemy, burn + dust * 2, true, false));
                 enemy.burn = 0;
                 enemy.dust = 0;
             }
@@ -1455,8 +1675,7 @@ private:
             } else if (
                 effect.kind == EffectKind::Damage ||
                 effect.kind == EffectKind::DamageAll) {
-                dealDamage(
-                    enemy,
+                dealDamageToEnemy(static_cast<std::size_t>(index),
                     computeDamage(
                         player_,
                         enemy,
@@ -1494,11 +1713,46 @@ private:
         if (entity.vulnerable > 0) --entity.vulnerable;
     }
 
+    bool hasRelic(const std::string& id) const
+    {
+        return std::find(relicIds_.begin(), relicIds_.end(), id) != relicIds_.end();
+    }
+
+    void applySukunaFingerRewards()
+    {
+        if (sukunaRewardsProcessed_ || !hasRelic("sukuna_finger")) return;
+        sukunaRewardsProcessed_ = true;
+
+        const int oldCount = sukunaFingerCount_;
+        int gained = 0;
+        for (const auto& definition : enemyDefinitions_) {
+            switch (definition.rank) {
+            case EnemyRank::Normal: gained += 1; break;
+            case EnemyRank::Elite: gained += 2; break;
+            case EnemyRank::Boss: gained += 3; break;
+            }
+        }
+        sukunaFingerCount_ = cappedAdd(sukunaFingerCount_, gained);
+
+        const int upgrades = sukunaFingerCount_ / 3 - oldCount / 3;
+        for (int i = 0; i < upgrades; ++i) {
+            upgradeRandomDeckCard(true);
+        }
+        if (sukunaFingerCount_ >= 5) {
+            player_.health = (std::min)(
+                playerDefinition_.maxHealth, player_.health + 3);
+        }
+        if (sukunaFingerCount_ >= 10) {
+            maxEnergy_ = (std::max)(maxEnergy_, 4);
+        }
+    }
+
     void updateResult()
     {
         if (player_.health <= 0) {
             result_ = BattleResult::PlayerLost;
         } else if (livingEnemyCount() == 0) {
+            applySukunaFingerRewards();
             result_ = BattleResult::PlayerWon;
         }
 
@@ -1531,6 +1785,7 @@ private:
     std::vector<std::size_t> enemyPatternPositions_;
     std::vector<bool> enemyPhaseTwo_;
     std::vector<EnemyIntentSpec> currentEnemyIntents_;
+    std::vector<int> enemyDamageTakenThisPlayerTurn_;
 
     Combatant player_;
     std::vector<Combatant> enemies_;
@@ -1558,6 +1813,10 @@ private:
     BattleObserver* observer_ = nullptr;
     bool resolving_ = false;
     bool extraTurnRequested_ = false;
+    int playerCardsPlayedThisTurn_ = 0;
+    int sukunaFingerCount_ = 0;
+    int sukunaBattleStartCount_ = 0;
+    bool sukunaRewardsProcessed_ = false;
 };
 
 } // namespace battle
