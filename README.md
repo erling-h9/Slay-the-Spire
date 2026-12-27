@@ -1,71 +1,52 @@
-# 双人远征：联机卡组构筑冒险
+# Slay the Spire 课程项目（双人远征）
 
-**局域网联调**　双方使用同一次编译的完整运行包。主菜单点击「联机对战」。有存档时此项排在「继续游戏」「新游戏」之后。同机双开可直接用 127.0.0.1，两台电脑须由队友输入房主的局域网 IPv4。双方都准备后由房主开战。详见 [双机操作说明](MyGame/Docs/双机联调.txt)。
+程序设计范式课程项目，四人合作完成。游戏是一款受《杀戮尖塔》启发的单机 / 双人联机 roguelike 卡组构筑游戏，使用 **C++14、Cocos2d-x 3.17.2、Win32** 构建。
 
-程序设计范式课程项目，成员 D 联调版。Windows 10 / 11，Visual Studio 2022，C++14，Cocos2d-x **3.17.2**，Win32。当前版本以 `MyGame/CMakeLists.txt` 和 `MyGame/Classes` 为准。
+当前提交版本包含：
 
-**只想试玩**：完整解压 Windows 运行包，双击 MyGame.exe，选「联机对战」。一人创建房间，另一人在同一局域网输入房主 IPv4 加入。选角、双方准备、房主开始。详见[双机联调步骤](MyGame/Docs/双机联调.txt)。
+- 单机：奶龙 / 两面宿傩两名角色，选角、16 层多路线地图、普通 / 精英 / Boss 战斗、卡牌奖励、遗物、牌组、休息处、宝箱、图鉴、设置、存档与继续游戏；
+- 联机：房主 / 队友协作、同步地图推进、普通 / 精英战斗、卡牌奖励、最终 Boss 和共同胜负；
+- 美术与表现：暗金色卡牌界面、角色与敌人立绘、Boss 特殊形象、多段斩击与受击特效、升级卡面预渲染；
+- 工程材料：构建脚本、控制台测试、开发文档和 AI 使用记录。
 
-## 开发环境
-- 操作系统：Windows 10/11
-- IDE：Visual Studio Community 2022
-- MSVC：v143，C++14
-- Windows SDK：10.0.22621.0 或更高版本
-- CMake：3.30.5（Visual Studio 自带 CMake 工具也可以）
-- 目标平台：Win32（x86）
-- 游戏引擎：Cocos2d-x 3.17.2
-- 网络：Windows WinSock 2，TCP
-- 联机端口：`9527`
+## 快速试玩
 
-在 Visual Studio Installer 中勾选“使用 C++ 的桌面开发”、MSVC x86/x64、Windows SDK 和“用于 Windows 的 C++ CMake 工具”。建议把仓库放在较短的英文路径，例如 `C:\Spire\Slay-the-Spire`。
+运行包必须**完整解压**，不能只复制 `MyGame.exe`。`MyGame.exe`、同目录 DLL 和 `Resources` 文件夹要放在一起。
 
-## 依赖
+1. 解压 `Slay-the-Spire-Win32.zip`；
+2. 双击 `MyGame.exe`；
+3. 主菜单选择「开始游戏」「继续游戏」或「联机对战」；
+4. 单机：选择角色 → 在地图选择金色节点 → 战斗后选择奖励 → 继续前进；
+5. 联机：一人创建房间并告知局域网 IPv4，另一人加入，双方选角并准备后由房主开始。
 
-项目需要完整的 Cocos2d-x 3.17.2 SDK。SDK 中同时包含项目使用的 RapidJSON 头文件。引擎目录应满足：
+操作说明：
 
-```text
-MyGame/cocos2d/cocos/CMakeLists.txt
-MyGame/cocos2d/cocos/cocos2d.h
-MyGame/cocos2d/external/json/document.h
-```
+- 鼠标点击卡牌出牌，需要目标的攻击牌再点击敌人或使用当前目标；
+- 点击「结束回合」让敌人行动；
+- 牌组、遗物、图鉴等入口在主菜单和地图界面；
+- `Esc` 或界面按钮可返回上一层 / 主菜单；
+- 存档位置为 `%LOCALAPPDATA%\MyGame\run_save.txt`（由 Cocos 的 `FileUtils::getWritablePath()` 决定），战斗快照也保存在其中。
 
-仓库不会提交引擎、生成目录、Visual Studio 缓存或运行包。
+联机端口为 TCP `9527`。同机双开可使用 `127.0.0.1`，两台电脑需要使用房主当前活动网卡的局域网 IPv4；不要使用默认网关、VPN 或虚拟网卡地址。校园网隔离设备时可改用同一手机热点。
 
-## 构建与启动
+## 交付包内容
 
-打开 PowerShell，进入 `MyGame` 目录：
+- `Slay-the-Spire-Project-Source.zip`：项目源文件（`MyGame/Classes`、`Resources`、`Docs`、`scripts`、`tests`、构建配置和 README）；
+- `Slay-the-Spire-Win32.zip`：Windows Win32 完整运行包（`MyGame.exe`、运行所需 DLL、`Resources` 和必要的说明文档）；
+- 三个交付物也可在 `Slay-the-Spire-Final-Package.zip` 中一并获取。
 
-```powershell
-cd "C:\Users\<你的用户名>\source\repos\Slay-the-Spire\MyGame"
-```
+## 构建与开发
 
-首次构建、自动下载并校验 Cocos2d-x 3.17.2，同时编译、测试并启动：
+源码包的构建说明见 [MyGame/README.md](MyGame/README.md)。简要流程：
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\build.ps1 -SetupEngine -Run
-```
-
-引擎已经放在 `MyGame/cocos2d` 时：
-
-```powershell
+cd MyGame
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\build.ps1
 ```
 
-指定外部引擎目录时：
+首次构建需要准备 Cocos2d-x 3.17.2；脚本支持自动获取引擎，或通过 `-EngineRoot` 指定已有 SDK。当前工程使用 Win32 x86 构建，请确保 Visual Studio 安装了 C++ 桌面开发、x86 工具链和 Windows SDK。
 
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\build.ps1 `
-    -EngineRoot 'D:\SDK\cocos2d-x-3.17.2' -Run
-```
-
-只编译并运行控制台测试：
-
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\build.ps1 `
-    -TestsOnly -BuildDir build-tests
-```
-
-也可以手动使用 CMake：
+常用手动命令：
 
 ```powershell
 cmake -S . -B build-local -G "Visual Studio 17 2022" -A Win32
@@ -73,82 +54,65 @@ cmake --build build-local --config Release --parallel 2
 ctest --test-dir build-local -C Release --output-on-failure
 ```
 
-构建成功后，游戏位于：
+Visual Studio 2026 可使用对应的生成器名称；CMake 4 配置旧引擎时可加 `-DCMAKE_POLICY_VERSION_MINIMUM=3.5`。可执行文件位于 `MyGame/build-local/bin/MyGame/Release/MyGame.exe`。
+
+## 主要目录
 
 ```text
-MyGame/build-local/bin/MyGame/Release/MyGame.exe
+MyGame/
+  Classes/
+    app/        应用与设置界面
+    battle/     战斗规则与牌堆
+    content/    卡牌、敌人、遗物内容定义
+    network/    联机通信、房间与协作战斗同步
+    scene/      主菜单、选角、地图、战斗、奖励、休息、宝箱、图鉴、存档
+    ui/         卡牌显示、角色/敌人视图、特效、通用控件
+  Resources/    图片、字体、音频等运行时素材
+  Docs/         规则、内容、联机、AI 使用记录和验收文档
+  tests/        控制台测试
+  scripts/      构建、获取引擎、打包脚本
+  CMakeLists.txt
 ```
 
-运行包必须完整解压，不能只复制 `MyGame.exe`；`Resources`、运行库 DLL 和可执行文件必须保持完整目录结构。
+## 分工与内容边界
 
-## 单机操作
+- **A**：战斗规则、牌堆与核心战斗逻辑；
+- **B**：卡牌、敌人、遗物等内容与机制；
+- **C**：界面、场景流程、地图、战斗表现、存档、特效和素材接入；
+- **D**：联机通信、房间同步和联机测试。
 
-1. 启动程序，选择“开始游戏”。
-2. 在战斗界面点击手牌出牌。
-3. 需要目标的攻击牌会作用于当前可选敌人。
-4. 点击“结束回合”，敌人执行意图后进入下一回合。
-5. 战斗日志用于查看伤害、格挡和回合变化。
-6. 使用 `Esc` 或界面中的返回按钮退出当前界面。
+C 侧只负责把队友已确定的敌人 / 卡牌 / 联机机制接入界面，不自行改写队友的数值与机制定义。当前版本的敌人定义以 `Classes/content/EntityDatabase.h` 的合入版本为准；C 侧图片映射集中在 `Classes/scene/CharacterPresets.h`。
 
-当前版本的完整单机地图、奖励、首领和最终结算流程仍需团队继续联合验收；联机模式是当前可重点演示的完整流程。
-
-## 选题三：联机准备步骤
-
-### 同一台电脑测试
-
-1. 双击 `MyGame.exe` 两次，打开两个游戏窗口。
-2. 两个窗口都选择“联机合作”。
-3. 第一个窗口点击“创建房间”。
-4. 第二个窗口在房主 IPv4 输入框保留 `127.0.0.1`，点击“加入房间”。
-5. 双方选择角色并点击“准备就绪”。
-6. 房主点击“开始合作战斗”。
-
-### 两台电脑局域网测试
-
-1. 两台电脑使用同一个可信的 Wi-Fi、以太网或手机热点。
-2. 房主点击“创建房间”。
-3. 房主执行：
-
-   ```powershell
-   ipconfig
-   ```
-
-4. 找到正在使用的 Wi-Fi 或以太网适配器下的 `IPv4 Address`，例如 `192.168.1.23`，把这个地址告诉队友。
-5. 队友在“房主 IPv4”输入框填写该地址，点击“加入房间”。端口固定为 TCP `9527`，不需要手动填写端口号。
-6. 双方选择角色并准备，房主点击“开始合作战斗”。
-
-### 防火墙和故障排查
-
-- 第一次创建房间时，只在可信的“专用网络”允许本程序通过 Windows 防火墙。
-- `127.0.0.1` 只适用于同机双开，不能发给另一台电脑。
-- 不要把默认网关、VPN 地址或虚拟网卡地址当作房主 IP。
-- 校园网如果隔离设备，可改用两台电脑都连接的手机热点。
-- 不要关闭系统防火墙，也不要把端口映射到公网。
-- 连接失败时确认双方版本相同，再检查 IPv4、TCP `9527` 和网络权限。
-- 当前版本不支持断线续局；断线后双方离开房间并重新创建/加入。
-
-## 联机操作
-
-- 房主先行动，队友随后行动，最后由首领攻击双方。
-- 点击手牌出牌；攻击牌默认选择当前首领，防御牌作用于自己。
-- 双方分别拥有自己的手牌、生命、能量和格挡。
-- 点击“结束回合”交出行动权。
-- 首领生命归零时双方共同胜利；任一玩家倒下时双方共同失败。
-
-## 打包运行文件
-
-完成 Release 构建后，在 `MyGame` 目录执行：
+## 测试
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\package.ps1
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\build.ps1 -TestsOnly -BuildDir build-tests
 ```
 
-脚本会生成 `MyGame-Win32.zip`。分发时使用整个压缩包，不要单独发送 EXE 或 DLL。
+或直接运行已生成的控制台测试。当前主要测试覆盖：
 
-## 其他文档
+- `NetworkTests`：网络编解码、断线、重复请求、协作胜利、失败以及联机地图流程；
+- `CoopBattleTests`：协作战斗、角色与奖励池；
+- `TransportTests`：TCP 传输。
 
-- [MyGame 开发、测试和打包说明](MyGame/README.md)
+截至本次合并，`CoopBattleTests` 和 `TransportTests` 通过；`NetworkTests` 的 `mapStartsWithFullHealthAndRestWorks` 用例仍按“休息处必须在起点选项”做断言，但队友最新联机地图把休息处随机放在每 5 层内（当前固定种子地图的休息处在第 4、7、14 层），因此该用例失败，游戏地图流程本身包含休息处。该测试属于 D 侧联机地图的断言问题，C 侧没有改动地图生成逻辑。
+
+## 文档
+
+- [MyGame 开发、测试、联机与打包说明](MyGame/README.md)
 - [双机联调步骤](MyGame/Docs/双机联调.txt)
-- [联机设计说明](MyGame/Docs/D联机设计.md)
 - [当前内容与规则](MyGame/Docs/Content.md)
+- [联机设计说明](MyGame/Docs/D联机设计.md)
+- [战斗 UI 说明](MyGame/Docs/Battle-UI.md)
+- [敌人素材映射](MyGame/Docs/Enemy-Art.md)
 - [第三方与素材说明](MyGame/Docs/第三方与素材.md)
+- [AI 使用说明（C 部分）](MyGame/Docs/C-AI使用说明.md)
+- [AI 对话记录（C 部分）](MyGame/Docs/C-AI对话记录-整理版.md)
+- [AI 需求实现整理稿（C 部分）](MyGame/Docs/C-AI需求实现整理稿.md)
+- [AI 答辩问答（C 部分）](MyGame/Docs/C-AI答辩问答.md)
+
+## 已知范围
+
+- 当前内容以 `feat/ui-next` 与队友最新内容合并后的代码为准；历史说明中的旧状态以覆盖后的最终版本为准。
+- 联机断线后需要重新创建 / 加入房间，不提供中途重连。
+- 素材来源、授权和 AI 辅助情况见 `MyGame/Docs/第三方与素材.md` 及 `MyGame/Docs/C-AI使用说明.md`。
