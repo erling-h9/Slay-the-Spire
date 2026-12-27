@@ -35,23 +35,20 @@ float enemyX(int index, int count) {
     return 720.0f + index * 170.0f;
 }
 
-battle::EntityDefinition enemyDefinitionFor(const std::string& id) {    if (id == "brute") {
-        battle::EntityDefinition def = content::getBruteDefinition();
-        def.name = "深渊潜水者";
-        return def;
-    }
+battle::EntityDefinition enemyDefinitionFor(const std::string& id) {
+    if (id == "brute") return content::getBruteDefinition();
     if (id == "wet_conch") return content::getWetConchDefinition();
-    if (id == "strange_bird") return content::getStrangeBirdDefinition();
-    if (id == "sewer_clam") return content::getSewerClamDefinition();
-    if (id == "boss_bear") return content::getBearBossDefinition();
-    if (id == "boss_gojo") return content::getGojoBossDefinition();
     if (id == "big_slime") return content::getBigSlimeDefinition();
     if (id == "small_slime") return content::getSmallSlimeDefinition();
+    if (id == "sewer_clam") return content::getSewerClamDefinition();
+    if (id == "strange_bird") return content::getStrangeBirdDefinition();
     if (id == "biter_first") return content::getBiterFirstDefinition();
     if (id == "biter_second") return content::getBiterSecondDefinition();
     if (id == "bell_monk") return content::getBellMonkDefinition();
     if (id == "eerie_coral") return content::getEerieCoralDefinition();
     if (id == "fault_robot") return content::getFaultRobotDefinition();
+    if (id == "boss_bear") return content::getFinalBossDefinition("milk_dragon");
+    if (id == "boss_gojo") return content::getFinalBossDefinition("sukuna");
     battle::EntityDefinition fallback;
     fallback.id = id;
     fallback.name = id;
@@ -174,6 +171,7 @@ bool BattleScene::startModel() {
         }
         _run.relicIds = progress.relics;
         _run.gold = progress.gold;
+        _run.sukunaFingerCount = progress.sukunaFingerCount;
     } else {
         progress.reset(preset->id, preset->maxHealth, preset->deck, preset->relics);
         _run.characterId = preset->id;
@@ -182,13 +180,14 @@ bool BattleScene::startModel() {
         _run.deckCardIds = preset->deck;
         _run.deckCardUpgraded.assign(preset->deck.size(), false);
         _run.relicIds = preset->relics;
+        _run.sukunaFingerCount = 0;
     }
 
     std::vector<battle::EntityDefinition> enemyDefs;
     if (progress.pendingBoss) {
-        const std::string bossId = preset->id == "milk_dragon"
-            ? "boss_bear"
-            : "boss_gojo";
+        const std::string bossId = preset->id == "sukuna"
+            ? "boss_gojo"
+            : "boss_bear";
         enemyDefs.push_back(enemyDefinitionFor(bossId));
     } else {
         const auto& encounter = progress.pendingElite
@@ -316,8 +315,10 @@ void BattleScene::rebuildHand() {
         const battle::Card* definition = content::findCard(hand[i]);
         if (definition == nullptr) continue;
 
-        const int actualCost = _battle.getHandCardCost(i);
-        const bool playable = canAct && turn.energy >= actualCost;
+        const int actualCost = (std::max)(0,
+            _battle.getHandCardCost(static_cast<std::size_t>(i)));
+        const bool playable = canAct &&
+            _battle.canPlayCardFromHand(static_cast<std::size_t>(i), -1);
         const bool upgraded = _battle.isHandCardUpgraded(i);
         CardView* view = CardView::create(*definition, static_cast<int>(i),
                                           [this](int index) { onCardClicked(index); },
@@ -397,6 +398,10 @@ EntityViewData BattleScene::makePlayerData() const {
     if (player.vulnerable > 0) data.statuses.push_back({battle::StatusKind::Vulnerable, player.vulnerable});
     if (player.weak > 0) data.statuses.push_back({battle::StatusKind::Weak, player.weak});
     if (player.poison > 0) data.statuses.push_back({battle::StatusKind::Poison, player.poison});
+    if (player.intangible > 0) data.statuses.push_back({battle::StatusKind::Intangible, player.intangible});
+    if (player.platedArmor > 0) data.statuses.push_back({battle::StatusKind::PlatedArmor, player.platedArmor});
+    if (player.burn > 0) data.statuses.push_back({battle::StatusKind::Burn, static_cast<int>(player.burn)});
+    if (player.dust > 0) data.statuses.push_back({battle::StatusKind::Dust, static_cast<int>(player.dust)});
     return data;
 }
 
@@ -419,6 +424,10 @@ EntityViewData BattleScene::makeEnemyData(std::size_t index) const {
     if (enemy.vulnerable > 0) data.statuses.push_back({battle::StatusKind::Vulnerable, enemy.vulnerable});
     if (enemy.weak > 0) data.statuses.push_back({battle::StatusKind::Weak, enemy.weak});
     if (enemy.poison > 0) data.statuses.push_back({battle::StatusKind::Poison, enemy.poison});
+    if (enemy.burn > 0) data.statuses.push_back({battle::StatusKind::Burn, static_cast<int>(enemy.burn)});
+    if (enemy.dust > 0) data.statuses.push_back({battle::StatusKind::Dust, static_cast<int>(enemy.dust)});
+    if (enemy.platedArmor > 0) data.statuses.push_back({battle::StatusKind::PlatedArmor, enemy.platedArmor});
+    if (enemy.intangible > 0) data.statuses.push_back({battle::StatusKind::Intangible, enemy.intangible});
 
     data.intent.valid = enemy.health > 0;
     if (index < intents.size()) {
@@ -471,10 +480,15 @@ void BattleScene::onCardClicked(int handIndex) {
     const battle::Card* card = content::findCard(hand[handIndex]);
     if (card == nullptr) return;
 
-    const int actualCost = (std::max)(0, card->cost +
-        _battle.getCardPile().getHandCostDelta(static_cast<size_t>(handIndex)));
+    const int actualCost = (std::max)(0,
+        _battle.getHandCardCost(static_cast<std::size_t>(handIndex)));
     if (_battle.getTurnState().energy < actualCost) {
         Toast::show(this, "能量不足");
+        return;
+    }
+    if (!_battle.canPlayCardFromHand(
+            static_cast<std::size_t>(handIndex), -1)) {
+        Toast::show(this, "现在不能打出这张牌");
         return;
     }
 
@@ -498,7 +512,8 @@ void BattleScene::onEnemyClicked(int enemyIndex) {
     playCard(_selectedHand, enemyIndex);
 }
 
-void BattleScene::playCard(int handIndex, int targetIndex) {
+void BattleScene::playCard(int handIndex, int targetIndex,
+                           const battle::CardPile::CardChoice* chimeraChoice) {
     if (_resolving) return;
     if (_battle.getTurnState().phase != battle::BattlePhase::PlayerTurn) {
         Toast::show(this, "现在不是你的回合");
@@ -519,6 +534,12 @@ void BattleScene::playCard(int handIndex, int targetIndex) {
         return;
     }
 
+    if (card->id == "domain_chimera" && chimeraChoice == nullptr &&
+        !_battle.getChimeraChoices().empty()) {
+        showChimeraChoice(handIndex);
+        return;
+    }
+
     const std::string name = card->name;
     std::vector<int> enemyHpBefore;
     for (const auto& enemy : _battle.getEnemies()) enemyHpBefore.push_back(enemy.health);
@@ -526,7 +547,8 @@ void BattleScene::playCard(int handIndex, int targetIndex) {
     const int playerBlockBefore = _battle.getPlayer().block;
     const battle::StanceKind stanceBefore = _battle.getStance();
 
-    const battle::PlayCardResult result = _battle.playCardFromHand(handIndex, targetIndex);
+    const battle::PlayCardResult result =
+        _battle.playCardFromHand(handIndex, targetIndex, chimeraChoice);
     switch (result) {
         case battle::PlayCardResult::Success: {
             _selectedHand = -1;
@@ -637,6 +659,59 @@ void BattleScene::playCard(int handIndex, int targetIndex) {
     }
 }
 
+void BattleScene::showChimeraChoice(int handIndex) {
+    const auto choices = _battle.getChimeraChoices();
+    if (choices.empty()) return;
+
+    Node* overlay = Node::create();
+    overlay->setPosition(Vec2::ZERO);
+    addChild(overlay, 110);
+
+    DrawNode* shade = DrawNode::create();
+    shade->drawSolidRect(Vec2(0.0f, 0.0f), Vec2(_visible.width, _visible.height),
+                         Color4F(0.0f, 0.0f, 0.0f, 0.78f));
+    overlay->addChild(shade, 0);
+
+    auto blocker = EventListenerTouchOneByOne::create();
+    blocker->setSwallowTouches(true);
+    blocker->onTouchBegan = [](Touch*, Event*) { return true; };
+    getEventDispatcher()->addEventListenerWithSceneGraphPriority(blocker, overlay);
+
+    Label* title = Theme::labelOutline("嵌合暗翳庭 · 选择一张十影牌",
+                                       32.0f, Theme::GOLD,
+                                       Color4F(0.0f, 0.0f, 0.0f, 0.9f), 2);
+    title->setPosition(P(640.0f, 630.0f));
+    overlay->addChild(title, 3);
+
+    Label* subtitle = Theme::label("选中的牌加入手牌，并在本回合可以免费打出。",
+                                   15.0f, Theme::TEXT_DIM);
+    subtitle->setPosition(P(640.0f, 590.0f));
+    overlay->addChild(subtitle, 3);
+
+    const int count = static_cast<int>(choices.size());
+    const float spacing = (std::min)(230.0f, 1080.0f / static_cast<float>((std::max)(1, count)));
+    const float startX = 640.0f - spacing * static_cast<float>(count - 1) * 0.5f;
+    for (int i = 0; i < count; ++i) {
+        const battle::Card* def = content::findCard(choices[static_cast<std::size_t>(i)].id);
+        if (def == nullptr) continue;
+        const battle::CardPile::CardChoice choice = choices[static_cast<std::size_t>(i)];
+        CardView* view = CardView::create(*def, i,
+            [this, overlay, handIndex, choice](int) {
+                overlay->removeFromParent();
+                playCard(handIndex, -1, &choice);
+            });
+        view->setScale(0.86f);
+        view->setBasePosition(P(startX + spacing * static_cast<float>(i), 380.0f));
+        overlay->addChild(view, 4);
+    }
+
+    UiButton* cancel = UiButton::create("取消", Size(140.0f, 44.0f),
+                                        UiButton::Style::Ghost,
+                                        [overlay]() { overlay->removeFromParent(); });
+    cancel->setPosition(P(640.0f, 110.0f));
+    overlay->addChild(cancel, 5);
+}
+
 void BattleScene::onEndTurn() {
     if (_resolving || _battle.isFinished()) return;
     if (_battle.getTurnState().phase != battle::BattlePhase::PlayerTurn) return;
@@ -737,6 +812,7 @@ void BattleScene::checkResult() {
     }
     progress.relics = _run.relicIds;
     progress.gold = _run.gold;
+    progress.sukunaFingerCount = _run.sukunaFingerCount;
     progress.battlesFought += 1;
     if (won) {
         progress.pendingBattle = false;

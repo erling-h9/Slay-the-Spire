@@ -64,71 +64,56 @@ inline const CharacterPreset* findCharacterPreset(const std::string& id) {
 
 inline const std::vector<EnemyPreset>& demoEncounter() {
     static const std::vector<EnemyPreset> enemies = {
-        {"brute", "art/enemies/diver.png"},
-        {"wet_conch", "art/enemies/crab.png"},
-        {"big_slime", "art/enemies/big_slime.png"},
-        {"small_slime", "art/enemies/small_slime.png"},
-        {"biter_first", "art/enemies/centipede.png"},
-        {"biter_second", "art/enemies/werewolf.png"},
-        {"strange_bird", "art/enemies/angler.png"},
-        {"sewer_clam", "art/enemies/jelly.png"},
-        {"bell_monk", "art/enemies/cultist.png"},
-        {"eerie_coral", "art/enemies/plant.png"},
-        {"fault_robot", "art/enemies/whale.png"}
+        {"biter_first", "art/enemies/diver.png"},
+        {"biter_second", "art/enemies/diver.png"}
     };
     return enemies;
 }
 
 inline const std::vector<EnemyPreset>& encounterForBattle(int battleIndex) {
-    // 普通战使用队友定义的普通敌人；小啃兽按 B 的文档成对出场，大史莱姆会分裂成小史莱姆。
+    // 普通战只轮换 B/A 已定义的普通怪物：
+    // 小啃兽（成对出现）、故障机器人、史莱姆、潮湿海螺、下水道蚌、普通小怪。
     static const std::vector<std::vector<EnemyPreset>> encounters = {
-        {{"biter_first", "art/enemies/centipede.png"},
-         {"biter_second", "art/enemies/werewolf.png"}},
-        {{"brute", "art/enemies/diver.png"}},
-        {{"wet_conch", "art/enemies/crab.png"}},
+        {{"biter_first", "art/enemies/diver.png"},
+         {"biter_second", "art/enemies/diver.png"}},
+        {{"fault_robot", "art/enemies/diver.png"}},
         {{"big_slime", "art/enemies/big_slime.png"}},
-        {{"sewer_clam", "art/enemies/jelly.png"}},
-        {{"fault_robot", "art/enemies/whale.png"}}
+        {{"wet_conch", "art/enemies/crab.png"}},
+        {{"sewer_clam", "art/enemies/crab.png"}},
+        {{"brute", "art/enemies/diver.png"}}
     };
     const size_t index = static_cast<size_t>((battleIndex < 0 ? 0 : battleIndex) % encounters.size());
     return encounters[index];
 }
 
 inline const std::vector<EnemyPreset>& eliteEncounterForBattle(int battleIndex) {
-    // 精英战使用队友定义的精英敌人，形象只沿用素材库，不改变敌人机制。
+    // 精英战只从 B 设计的三个精英中轮换：鬼祟珊瑚群、戒律钟僧、异鸟。
     static const std::vector<std::vector<EnemyPreset>> encounters = {
-        {{"strange_bird", "art/enemies/angler.png"}},
-        {{"bell_monk", "art/enemies/cultist.png"}},
-        {{"eerie_coral", "art/enemies/plant.png"}}
+        {{"eerie_coral", "art/enemies/crab.png"}},
+        {{"bell_monk", "art/enemies/diver.png"}},
+        {{"strange_bird", "art/enemies/diver.png"}}
     };
     const size_t index = static_cast<size_t>((battleIndex < 0 ? 0 : battleIndex) % encounters.size());
     return encounters[index];
 }
 
 inline std::string enemyPortrait(const std::string& id) {
+    // B/A 的怪物暂无专属立绘，先借用现有素材图；没有记录时统一回退到 diver.png。
     static const std::vector<EnemyPreset> portraits = {
         {"brute", "art/enemies/diver.png"},
         {"big_slime", "art/enemies/big_slime.png"},
         {"small_slime", "art/enemies/small_slime.png"},
         {"wet_conch", "art/enemies/crab.png"},
-        {"biter_first", "art/enemies/centipede.png"},
-        {"biter_second", "art/enemies/werewolf.png"},
-        {"strange_bird", "art/enemies/angler.png"},
-        {"sewer_clam", "art/enemies/jelly.png"},
-        {"bell_monk", "art/enemies/cultist.png"},
-        {"eerie_coral", "art/enemies/plant.png"},
-        {"fault_robot", "art/enemies/whale.png"},
-        {"centipede", "art/enemies/centipede.png"},
-        {"werewolf", "art/enemies/werewolf.png"},
-        {"diver", "art/enemies/diver.png"},
-        {"squid", "art/enemies/squid.png"},
+        {"biter_first", "art/enemies/diver.png"},
+        {"biter_second", "art/enemies/diver.png"},
+        {"sewer_clam", "art/enemies/crab.png"},
+        {"bell_monk", "art/enemies/diver.png"},
+        {"eerie_coral", "art/enemies/crab.png"},
+        {"strange_bird", "art/enemies/diver.png"},
+        {"fault_robot", "art/enemies/diver.png"},
         {"boss_bear", "art/enemies/boss_bear.png"},
         {"boss_gojo", "art/enemies/boss_gojo.png"},
-        {"whale", "art/enemies/whale.png"},
-        {"angler", "art/enemies/angler.png"},
-        {"cultist", "art/enemies/cultist.png"},
-        {"jelly", "art/enemies/jelly.png"},
-        {"plant", "art/enemies/plant.png"},
+        {"diver", "art/enemies/diver.png"},
         {"crab", "art/enemies/crab.png"}
     };
     for (const auto& entry : portraits) {

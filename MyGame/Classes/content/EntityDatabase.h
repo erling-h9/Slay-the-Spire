@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 
 #include "battle/EntityDefinition.h"
 
@@ -285,9 +285,7 @@ inline battle::EntityDefinition getStrangeBirdDefinition()
 //   第 1 回合：攻击 5。
 //   第 2 回合：攻击 7。
 //   第 3 回合：攻击 3 点 2 次，然后获得 2 点力量。
-// 覆甲机制（每个回合开始时获得等同层数的护甲，每个回合结束后层数 -1）
-// 尚未接入引擎：需要 A 增加覆甲状态与 EntityDefinition 的初始状态字段，
-// 等 A 实现后再在这里加上初始 9 层覆甲。
+// 覆甲机制：每个敌方回合开始时获得等同层数的护甲，每个回合结束后层数 -1。
 inline battle::EntityDefinition getSewerClamDefinition()
 {
     using namespace battle;
@@ -335,10 +333,10 @@ inline battle::EntityDefinition getSewerClamDefinition()
 
     enemy.pattern = {first, second, third};
 
-    // TODO(等 A 实现覆甲)：初始 9 层覆甲。
     enemy.initialPlatedArmor = 9;
     return enemy;
 }
+
 inline battle::EntityDefinition getBiterFirstDefinition()
 {
     using namespace battle;
@@ -422,10 +420,19 @@ inline battle::EntityDefinition getBiterSecondDefinition()
     enemy.phaseTwoPattern = {firstAttack, secondAttack};
     return enemy;
 }
-// 戒律钟僧（精英）：80 血；玩家每回合每打出 3 张牌，受到 3 点可格挡伤害。
+
+// 戒律钟僧（精英，id 暂定 bell_monk）：
+// 80 点生命。
+// 被动：每个玩家回合内，玩家每打出第 3 张牌（第 6、9…张同理），
+//   对玩家造成 3 点可被格挡的伤害；回合结束重新计数。
+// 意图三回合循环：
+//   第 1 回合：攻击 8。
+//   第 2 回合：获得 10 点格挡，获得 1 点力量。
+//   第 3 回合：攻击 2 点 3 次（获得 1 点力量后实际为 3 点 3 次）。
 inline battle::EntityDefinition getBellMonkDefinition()
 {
     using namespace battle;
+
     EntityDefinition enemy;
     enemy.id = "bell_monk";
     enemy.name = "戒律钟僧";
@@ -437,38 +444,55 @@ inline battle::EntityDefinition getBellMonkDefinition()
     EnemyAction strike;
     strike.kind = EnemyActionKind::Attack;
     strike.amount = 8;
-    EnemyAction block;
-    block.kind = EnemyActionKind::Block;
-    block.amount = 10;
-    EnemyAction meditate;
-    meditate.kind = EnemyActionKind::ApplyStatus;
-    meditate.status = StatusKind::Strength;
-    meditate.amount = 1;
-    EnemyAction triple;
-    triple.kind = EnemyActionKind::Attack;
-    triple.amount = 2;
-    triple.hits = 3;
+    strike.hits = 1;
+
+    EnemyAction guard;
+    guard.kind = EnemyActionKind::Block;
+    guard.amount = 10;
+
+    EnemyAction strengthen;
+    strengthen.kind = EnemyActionKind::ApplyStatus;
+    strengthen.status = StatusKind::Strength;
+    strengthen.amount = 1;
+    strengthen.targetPlayer = false;
+
+    EnemyAction toll;
+    toll.kind = EnemyActionKind::Attack;
+    toll.amount = 2;
+    toll.hits = 3;
 
     EnemyIntentSpec first;
     first.name = "钟击";
     first.description = "攻击 8 点。";
     first.actions = {strike};
+
     EnemyIntentSpec second;
     second.name = "入定";
-    second.description = "获得 10 点格挡和 1 点力量。";
-    second.actions = {block, meditate};
+    second.description = "获得 10 点格挡，并获得 1 点力量。";
+    second.actions = {guard, strengthen};
+
     EnemyIntentSpec third;
     third.name = "连钟";
     third.description = "攻击 2 点 3 次。";
-    third.actions = {triple};
+    third.actions = {toll};
+
     enemy.pattern = {first, second, third};
+
     return enemy;
 }
 
-// 鬼祟珊瑚群（精英）：75 血；玩家每回合最多对其造成 20 点生命伤害。
+// 鬼祟珊瑚群（精英，id 暂定 eerie_coral）：
+// 75 点生命。
+// 被动：每个回合内最多受到 20 点伤害。
+// 意图四回合循环：
+//   第 1 回合：不攻击，下回合开始时获得 10 点防御。
+//   第 2 回合：攻击 10。
+//   第 3 回合：攻击 8，并获得 3 点力量。
+//   第 4 回合：攻击 5 点 2 次（获得 3 点力量后实际为 8 点 2 次）。
 inline battle::EntityDefinition getEerieCoralDefinition()
 {
     using namespace battle;
+
     EntityDefinition enemy;
     enemy.id = "eerie_coral";
     enemy.name = "鬼祟珊瑚群";
@@ -476,47 +500,57 @@ inline battle::EntityDefinition getEerieCoralDefinition()
     enemy.rank = EnemyRank::Elite;
     enemy.maxDamagePerPlayerTurn = 20;
 
-    EnemyAction delayedBlock;
-    delayedBlock.kind = EnemyActionKind::DelayBlock;
-    delayedBlock.amount = 10;
-    EnemyAction spike;
-    spike.kind = EnemyActionKind::Attack;
-    spike.amount = 10;
-    EnemyAction growAttack;
-    growAttack.kind = EnemyActionKind::Attack;
-    growAttack.amount = 8;
-    EnemyAction growStrength;
-    growStrength.kind = EnemyActionKind::ApplyStatus;
-    growStrength.status = StatusKind::Strength;
-    growStrength.amount = 3;
-    EnemyAction needles;
-    needles.kind = EnemyActionKind::Attack;
-    needles.amount = 5;
-    needles.hits = 2;
+    EnemyAction strikeTen;
+    strikeTen.kind = EnemyActionKind::Attack;
+    strikeTen.amount = 10;
+    strikeTen.hits = 1;
+
+    EnemyAction strikeEight;
+    strikeEight.kind = EnemyActionKind::Attack;
+    strikeEight.amount = 8;
+    strikeEight.hits = 1;
+
+    EnemyAction strengthen;
+    strengthen.kind = EnemyActionKind::ApplyStatus;
+    strengthen.status = StatusKind::Strength;
+    strengthen.amount = 3;
+    strengthen.targetPlayer = false;
+
+    EnemyAction doubleStrike;
+    doubleStrike.kind = EnemyActionKind::Attack;
+    doubleStrike.amount = 5;
+    doubleStrike.hits = 2;
+
+    // 第 1 回合本身不行动；下回合开始时获得 10 点格挡。
+    EnemyAction waitPlaceholder;
+    waitPlaceholder.kind = EnemyActionKind::DelayBlock;
+    waitPlaceholder.amount = 10;
 
     EnemyIntentSpec first;
     first.name = "珊瑚蓄势";
-    first.description = "下回合开始获得 10 点格挡。";
-    first.actions = {delayedBlock};
+    first.description = "不攻击；下回合开始时获得 10 点防御。";
+    first.actions = {waitPlaceholder};
+
     EnemyIntentSpec second;
     second.name = "尖刺穿刺";
     second.description = "攻击 10 点。";
-    second.actions = {spike};
+    second.actions = {strikeTen};
+
     EnemyIntentSpec third;
     third.name = "珊瑚生长";
-    third.description = "攻击 8 点并获得 3 点力量。";
-    third.actions = {growAttack, growStrength};
+    third.description = "攻击 8 点，并获得 3 点力量。";
+    third.actions = {strikeEight, strengthen};
+
     EnemyIntentSpec fourth;
     fourth.name = "群刺";
     fourth.description = "攻击 5 点 2 次。";
-    fourth.actions = {needles};
+    fourth.actions = {doubleStrike};
+
     enemy.pattern = {first, second, third, fourth};
+
     return enemy;
 }
 
-// 故障机器人：60 血，开局 1 层人工制品。
-// 循环：攻击 8；充能（本回合不行动）；攻击 2 点 3 次。
-// 第三回合预约下个玩家回合开始获得 11 点格挡和 3 点力量。
 inline battle::EntityDefinition getFaultRobotDefinition()
 {
     using namespace battle;
@@ -567,135 +601,80 @@ inline battle::EntityDefinition getFaultRobotDefinition()
     return enemy;
 }
 
-// 奶龙路线的最终首领：熊大。
-inline battle::EntityDefinition getBearBossDefinition()
+// 最终首领（两个角色机制完全相同，只有 id / 名称 / 贴图不同）：
+//   奶龙 → boss_bear（熊大）；宿傩 → boss_gojo（五条悟）。
+// 200 点生命，四回合循环：
+//   第 1 回合：攻击 12。
+//   第 2 回合：攻击 7 点 2 次。
+//   第 3 回合：蓄力，不行动；下个玩家回合开始时获得 1 层无实体和 2 点力量。
+//   第 4 回合：攻击 10（+2 力量后实际为 12）；
+//             该玩家回合内首领有 1 层无实体，每次受到的伤害降为 1。
+// 延迟效果放在第 4 回合的意图里，由引擎在下个玩家回合开始、玩家出牌前结算。
+inline battle::EntityDefinition getFinalBossDefinition(const std::string& characterId)
 {
     using namespace battle;
 
     EntityDefinition enemy;
-    enemy.id = "boss_bear";
-    enemy.name = "熊大";
-    enemy.maxHealth = 150;
+    if (characterId == "sukuna") {
+        enemy.id = "boss_gojo";
+        enemy.name = "五条悟";
+    } else {
+        enemy.id = "boss_bear";
+        enemy.name = "熊大";
+    }
+    enemy.maxHealth = 200;
+    enemy.rank = EnemyRank::Boss;
 
-    EnemyAction heavy;
-    heavy.kind = EnemyActionKind::Attack;
-    heavy.amount = 9;
-    heavy.hits = 1;
+    EnemyAction strikeTwelve;
+    strikeTwelve.kind = EnemyActionKind::Attack;
+    strikeTwelve.amount = 12;
+    strikeTwelve.hits = 1;
 
-    EnemyAction flurry;
-    flurry.kind = EnemyActionKind::Attack;
-    flurry.amount = 3;
-    flurry.hits = 3;
+    EnemyAction doubleStrike;
+    doubleStrike.kind = EnemyActionKind::Attack;
+    doubleStrike.amount = 7;
+    doubleStrike.hits = 2;
 
-    EnemyAction strengthen;
-    strengthen.kind = EnemyActionKind::ApplyStatus;
-    strengthen.status = StatusKind::Strength;
-    strengthen.amount = 2;
-    strengthen.targetPlayer = false;
+    EnemyAction charge;
+    charge.kind = EnemyActionKind::Block;
+    charge.amount = 0;
 
-    EnemyAction guard;
-    guard.kind = EnemyActionKind::Block;
-    guard.amount = 10;
+    EnemyAction delayedIntangible;
+    delayedIntangible.kind = EnemyActionKind::DelayApplyStatus;
+    delayedIntangible.status = StatusKind::Intangible;
+    delayedIntangible.amount = 1;
 
-    EnemyIntentSpec first;
-    first.name = "熊掌重击";
-    first.description = "攻击 9 点。";
-    first.actions = {heavy};
+    EnemyAction delayedStrength;
+    delayedStrength.kind = EnemyActionKind::DelayApplyStatus;
+    delayedStrength.status = StatusKind::Strength;
+    delayedStrength.amount = 2;
 
-    EnemyIntentSpec second;
-    second.name = "连环拍击";
-    second.description = "攻击 3 点 3 次。";
-    second.actions = {flurry};
-
-    EnemyIntentSpec third;
-    third.name = "怒吼";
-    third.description = "获得 2 点力量，并获得 10 点格挡。";
-    third.actions = {strengthen, guard};
-
-    enemy.pattern = {first, second, third};
-
-    EnemyAction enraged;
-    enraged.kind = EnemyActionKind::Attack;
-    enraged.amount = 5;
-    enraged.hits = 3;
-
-    EnemyIntentSpec finalPhase;
-    finalPhase.name = "暴怒熊掌";
-    finalPhase.description = "攻击 5 点 3 次。";
-    finalPhase.actions = {enraged};
-
-    enemy.phaseTwoHealthPercent = 50;
-    enemy.phaseTwoPattern = {finalPhase};
-    enemy.rank = battle::EnemyRank::Boss;
-    return enemy;
-}
-
-// 宿傩路线的最终首领：五条悟。
-inline battle::EntityDefinition getGojoBossDefinition()
-{
-    using namespace battle;
-
-    EntityDefinition enemy;
-    enemy.id = "boss_gojo";
-    enemy.name = "五条悟";
-    enemy.maxHealth = 160;
-
-    EnemyAction red;
-    red.kind = EnemyActionKind::Attack;
-    red.amount = 10;
-    red.hits = 1;
-
-    EnemyAction blue;
-    blue.kind = EnemyActionKind::Attack;
-    blue.amount = 4;
-    blue.hits = 3;
-
-    EnemyAction purple;
-    purple.kind = EnemyActionKind::Attack;
-    purple.amount = 15;
-    purple.hits = 1;
-
-    EnemyAction weaken;
-    weaken.kind = EnemyActionKind::ApplyStatus;
-    weaken.status = StatusKind::Weak;
-    weaken.amount = 1;
-    weaken.targetPlayer = true;
-
-    EnemyAction guard;
-    guard.kind = EnemyActionKind::Block;
-    guard.amount = 12;
+    EnemyAction finalStrike;
+    finalStrike.kind = EnemyActionKind::Attack;
+    finalStrike.amount = 10;
+    finalStrike.hits = 1;
 
     EnemyIntentSpec first;
-    first.name = "术式反转·赫";
-    first.description = "攻击 10 点。";
-    first.actions = {red};
+    first.name = "重击";
+    first.description = "攻击 12 点。";
+    first.actions = {strikeTwelve};
 
     EnemyIntentSpec second;
-    second.name = "苍";
-    second.description = "攻击 4 点 3 次。";
-    second.actions = {blue};
+    second.name = "连击";
+    second.description = "攻击 7 点 2 次。";
+    second.actions = {doubleStrike};
 
     EnemyIntentSpec third;
-    third.name = "虚式·茈";
-    third.description = "攻击 15 点。";
-    third.actions = {purple};
+    third.name = "蓄力";
+    third.description = "本回合不行动；下回合获得 1 层无实体和 2 点力量。";
+    third.actions = {charge};
 
-    enemy.pattern = {first, second, third};
+    EnemyIntentSpec fourth;
+    fourth.name = "终结打击";
+    fourth.description = "攻击 10 点。本回合获得 1 层无实体和 2 点力量（实际伤害 12）。";
+    fourth.actions = {delayedIntangible, delayedStrength, finalStrike};
 
-    EnemyAction domain;
-    domain.kind = EnemyActionKind::Attack;
-    domain.amount = 6;
-    domain.hits = 3;
-
-    EnemyIntentSpec finalPhase;
-    finalPhase.name = "无量空处";
-    finalPhase.description = "攻击 6 点 3 次，并给予 1 层虚弱。";
-    finalPhase.actions = {domain, weaken, guard};
-
-    enemy.phaseTwoHealthPercent = 50;
-    enemy.phaseTwoPattern = {finalPhase};
-    enemy.rank = battle::EnemyRank::Boss;
+    enemy.pattern = {first, second, third, fourth};
     return enemy;
 }
-
 } // namespace content
